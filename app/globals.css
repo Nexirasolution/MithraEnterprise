@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Fonts (--font-display and --font-body are set by next/font in layout.js) */
+
+  /* Brand palette: rose pink / champagne gold / maroon (matches tailwind.config.js) */
+  --brand-rose: #D96B91;           /* Rose Pink: primary (buttons, prices, links) */
+  --brand-dusty: #C77A91;          /* Dusty Pink: hover */
+  --brand-blush: #F8DDE6;          /* Blush Pink: secondary (soft fills) */
+  --brand-softpink: #FDF2F5;       /* Soft Pink: page background */
+  --brand-champagne: #D4AF37;      /* Champagne Gold: accent */
+  --brand-lightgold: #F5E6A8;      /* Light Gold: highlights */
+  --brand-gold-text: #8A6D12;      /* text-safe gold for use on light backgrounds */
+  --brand-maroon: #702D24;         /* Deep Maroon: headings */
+  --brand-maroon-dark: #5A231C;    /* darker maroon for hovers (derived) */
+  --brand-brown: #4A211B;          /* Dark Brown: text */
+  --brand-brown-soft: #8A5F58;     /* muted brown: secondary text (derived) */
+  --brand-white: #FFFFFF;          /* Pure White: cards */
+  --brand-rosegold: #B76E79;       /* Rose Gold: borders */
+
+  --brand-border: rgba(183, 110, 121, 0.35);  /* Rose Gold at 35%: default hairline */
+
+  /* Previous palette names: kept so existing var(--brand-*) references keep working.
+     Each points to the new color for the same ROLE it had (same as tailwind.config.js). */
+  --brand-purple: var(--brand-maroon);          /* headings / prices -> maroon */
+  --brand-purple-dark: var(--brand-maroon-dark);
+  --brand-gold: var(--brand-rose);              /* main buttons -> rose pink */
+  --brand-gold-dark: var(--brand-dusty);        /* button hover -> dusty pink */
+  --brand-ivory: var(--brand-softpink);         /* page background -> soft pink */
+  --brand-lavender: #E8C3CB;                    /* borders / soft fills -> light rose gold */
+  --brand-lavender-light: var(--brand-blush);   /* wash fill -> blush */
+  --brand-ink: var(--brand-brown);              /* text -> dark brown */
+
+  /* Older legacy aliases */
+  --brand-teal: var(--brand-maroon);
+  --brand-teal-dark: var(--brand-maroon-dark);
+  --brand-cream: var(--brand-softpink);
+  --brand-sand: var(--brand-lavender);
+  --brand-sand-light: var(--brand-blush);
+  --brand-peach: var(--brand-rose);
+  --brand-peach-dark: var(--brand-gold-text);
+  --brand-peach-light: var(--brand-blush);
+}
+
+html {
+  scroll-behavior: smooth;
+  /* CHANGED: maroon shows behind any leftover space below the footer */
+  background: var(--brand-maroon);
+}
+
+body {
+  /* CHANGED: was var(--brand-softpink). The pink now lives on the shop layout wrapper. */
+  background: transparent;
+  color: var(--brand-brown);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Scrollbar: rose-gold thumb on soft pink track */
+::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--brand-softpink);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(183, 110, 121, 0.55);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-rosegold);
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Primary button: solid rose pink with white text, flat minimalist radius */
+.btn-primary {
+  background: var(--brand-rose);
+  color: var(--brand-white);
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0.7rem 1.6rem;
+  border: none;
+  font-family: var(--font-body);
+  transition: background 0.15s ease;
+  cursor: pointer;
+}
+.btn-primary:hover {
+  background: var(--brand-dusty);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Secondary button: white with a rose-gold border, blush on hover */
+.btn-secondary {
+  background: var(--brand-white);
+  color: var(--brand-brown);
+  font-weight: 500;
+  border-radius: 4px;
+  padding: 0.7rem 1.6rem;
+  border: 1px solid var(--brand-border);
+  font-family: var(--font-body);
+  transition: background 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+.btn-secondary:hover {
+  background: var(--brand-blush);
+  border-color: var(--brand-rosegold);
+}
+
+/* Outline button: maroon border, flips to solid maroon on hover */
+.btn-outline {
+  border: 1px solid var(--brand-maroon);
+  color: var(--brand-maroon);
+  font-weight: 500;
+  border-radius: 4px;
+  padding: 0.65rem 1.5rem;
+  background: var(--brand-white);
+  font-family: var(--font-body);
+  transition: background 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+}
+.btn-outline:hover {
+  background: var(--brand-maroon);
+  color: var(--brand-white);
+}
+
+/* Soft button: blush fill with maroon text (name kept for existing references) */
+.btn-gold {
+  background: var(--brand-blush);
+  color: var(--brand-maroon);
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 0.7rem 1.6rem;
+  border: 1px solid var(--brand-border);
+  font-family: var(--font-body);
+  transition: background 0.15s ease;
+  cursor: pointer;
+}
+.btn-gold:hover {
+  background: #F3CCD9; /* slightly deeper blush */
+}
+
+/* Section title */
+.section-title {
+  font-family: var(--font-display);
+  color: var(--brand-maroon);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Card */
+.card-soft {
+  background: var(--brand-white);
+  border-radius: 6px;
+  border: 1px solid var(--brand-border);
+  box-shadow: none;
+  transition: border-color 0.15s ease;
+}
+.card-soft:hover {
+  border-color: var(--brand-rosegold);
+}
+
+/* Subtle divider: use as <div class="gold-divider"> */
+.gold-divider {
+  height: 1px;
+  background: var(--brand-border);
+  margin: 0.75rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
