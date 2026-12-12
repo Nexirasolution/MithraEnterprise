@@ -66,10 +66,10 @@ const CATEGORY_LIMIT = 24;
 
 // Small promises shown under the banner: edit to match your store's policies
 const PROMISES = [
-  { icon: Factory, title: 'Direct from Tirupur', text: "From India's textile capital" },
+  { icon: Factory, title: 'Direct from Tiruchendur', text: "From India's capital" },
   { icon: Truck, title: 'Free Shipping', text: 'On orders above ₹999' },
   { icon: ShieldCheck, title: 'Secure Checkout', text: 'Safe & trusted payments' },
-  { icon: Sparkles, title: 'Comfort First', text: 'Soft, breathable fabrics' },
+  { icon: Sparkles, title: 'Comfort First', text: 'Soft, breathable fabrics and Products' },
 ];
 
 // All homepage animations. Injected raw (not as a text child) so quotes aren't escaped.

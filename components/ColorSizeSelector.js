@@ -1,6 +1,6 @@
 'use client';
 
-// Design tokens: rose pink / champagne gold theme.
+// Design tokens: rose pink / champagne gold / maroon theme (same as ProductForm).
 const INK = '#4A211B';        // Dark Brown: text
 const INK_SOFT = '#8A625C';   // muted brown: secondary text
 const PURPLE = '#702D24';     // Deep Maroon: selected chips, low-stock notes
@@ -9,6 +9,18 @@ const PAPER = '#FFFFFF';      // Pure White: chips
 const WASH = '#FDF2F5';       // Soft Pink: image placeholder fill
 const DISABLED = '#C77A91';   // Dusty Pink: text on sold-out options
 
+function chipStyle({ active, disabled }) {
+  return {
+    borderRadius: '8px',
+    border: `1px solid ${disabled ? LINE : active ? PURPLE : LINE}`,
+    background: active ? PURPLE : PAPER,
+    color: disabled ? DISABLED : active ? PAPER : INK,
+    textDecoration: disabled ? 'line-through' : 'none',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+  };
+}
+
+// Optional add-on (Gift Packaging / Extra Accessory). "None" is always offered.
 function AddonSelector({ label, options, activeId, onChange, formatINR }) {
   if (!options?.length) return null;
   const active = options.find((o) => o._id === activeId);
@@ -17,17 +29,11 @@ function AddonSelector({ label, options, activeId, onChange, formatINR }) {
     <div>
       <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>{label}</p>
       <div className="flex gap-2.5 flex-wrap">
-        {/* Explicit "None" choice: covers "without pant" / "without shawl" */}
         <button
           type="button"
           onClick={() => onChange('')}
           className="h-9 px-3 text-sm font-medium transition-colors"
-          style={{
-            borderRadius: '8px',
-            border: `1px solid ${!activeId ? PURPLE : LINE}`,
-            background: !activeId ? PURPLE : PAPER,
-            color: !activeId ? PAPER : INK,
-          }}
+          style={chipStyle({ active: !activeId })}
         >
           None
         </button>
@@ -42,27 +48,15 @@ function AddonSelector({ label, options, activeId, onChange, formatINR }) {
               disabled={outOfStock}
               onClick={() => onChange(opt._id)}
               className="flex items-center gap-2 h-9 pl-1.5 pr-3 text-sm font-medium transition-colors"
-              style={{
-                borderRadius: '8px',
-                border: `1px solid ${outOfStock ? LINE : isActive ? PURPLE : LINE}`,
-                background: isActive ? PURPLE : PAPER,
-                color: outOfStock ? DISABLED : isActive ? PAPER : INK,
-                textDecoration: outOfStock ? 'line-through' : 'none',
-                cursor: outOfStock ? 'not-allowed' : 'pointer',
-              }}
+              style={chipStyle({ active: isActive, disabled: outOfStock })}
             >
               {opt.image && (
-                <span
-                  className="w-6 h-6 rounded-sm overflow-hidden shrink-0"
-                  style={{ background: WASH }}
-                >
+                <span className="w-6 h-6 rounded-sm overflow-hidden shrink-0" style={{ background: WASH }}>
                   <img src={opt.image} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                 </span>
               )}
               {opt.name}
-              {opt.price > 0 && (
-                <span style={{ opacity: 0.75 }}>+{formatINR(opt.price)}</span>
-              )}
+              {opt.price > 0 && <span style={{ opacity: 0.75 }}>+{formatINR(opt.price)}</span>}
             </button>
           );
         })}
@@ -82,6 +76,47 @@ function AddonSelector({ label, options, activeId, onChange, formatINR }) {
   );
 }
 
+// Admin-defined customization groups (e.g. Name Engraving, Strap Colour).
+// Required groups have no "None" chip; optional groups do.
+function OptionGroupSelector({ group, activeLabel, onChange, formatINR }) {
+  const required = group.required !== false;
+  return (
+    <div>
+      <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>
+        {group.name}
+        {required && <span style={{ color: PURPLE }}> *</span>}
+      </p>
+      <div className="flex gap-2 flex-wrap">
+        {!required && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="h-[36px] px-3 text-sm font-medium transition-colors"
+            style={chipStyle({ active: !activeLabel })}
+          >
+            None
+          </button>
+        )}
+        {(group.choices || []).map((c) => {
+          const active = activeLabel === c.label;
+          return (
+            <button
+              key={c.label}
+              type="button"
+              onClick={() => onChange(c.label)}
+              className="h-[36px] px-3 text-sm font-medium transition-colors"
+              style={chipStyle({ active })}
+            >
+              {c.label}
+              {c.price > 0 && <span style={{ opacity: 0.75 }}> +{formatINR(c.price)}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function ColorSizeSelector({
   variants,
   activeVariant,
@@ -89,15 +124,13 @@ export default function ColorSizeSelector({
   activeSize,
   onSizeChange,
   hideSizes = false, // true for categories without sizes: hides the size picker + size chart link
-  categoryType,
   sizeChartImages,
   onViewSizeChart,
-  sleeveOptions,
-  activeSleeve,
-  onSleeveChange,
-  zipOptions,
-  activeZip,
-  onZipChange,
+  // Customization groups: [{ name, required, choices: [{ label, price }] }]
+  optionGroups,
+  activeOptions = {}, // { [groupName]: choiceLabel }
+  onOptionChange,     // (groupName, choiceLabel) => void
+  // Gift packaging (stored as pantOptions) / extra accessory (stored as shawlOptions)
   pantOptions,
   activePantId,
   onPantChange,
@@ -106,8 +139,11 @@ export default function ColorSizeSelector({
   onShawlChange,
   formatINR,
 }) {
-  const isJewellery = categoryType === 'jewellery';
-  const sizeStock = (size) => activeVariant?.sizes?.find((s) => s.size === size)?.stock ?? 0;
+  // Common-stock variants keep stock 0 on each size; the shared pool is variant.commonStock.
+  const isCommon = activeVariant?.stockMode === 'common';
+  const commonStock = Number(activeVariant?.commonStock) || 0;
+  const stockOfSize = (s) => (isCommon ? commonStock : Number(s?.stock) || 0);
+  const sizeStock = (size) => stockOfSize(activeVariant?.sizes?.find((s) => s.size === size));
 
   // Per-size pricing: a size may carry its own price, otherwise the variant price applies.
   const variantPrice = Number(activeVariant?.price) || 0;
@@ -116,8 +152,7 @@ export default function ColorSizeSelector({
 
   const hasColors = variants?.some((v) => v.color && v.color.trim());
   const hasSizeChart = !hideSizes && Array.isArray(sizeChartImages) && sizeChartImages.length > 0;
-  const hasSleeveOptions = Array.isArray(sleeveOptions) && sleeveOptions.length > 0;
-  const hasZipOptions = Array.isArray(zipOptions) && zipOptions.length > 0;
+  const groups = Array.isArray(optionGroups) ? optionGroups.filter((g) => g?.name && g.choices?.length) : [];
 
   return (
     <div className="space-y-6">
@@ -126,8 +161,7 @@ export default function ColorSizeSelector({
       {hasColors && (
         <div>
           <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>
-            {isJewellery ? 'Material/Colour' : 'Color'}
-            {' '}
+            Colour{' '}
             <span className="font-medium" style={{ color: INK }}>{activeVariant?.color}</span>
           </p>
 
@@ -137,6 +171,7 @@ export default function ColorSizeSelector({
               return (
                 <button
                   key={v._id}
+                  type="button"
                   onClick={() => onColorChange(v)}
                   title={v.color}
                   aria-label={v.color}
@@ -150,7 +185,10 @@ export default function ColorSizeSelector({
                   }}
                 >
                   {isActive && (
-                    <span className="absolute inset-0 flex items-center justify-center text-white text-[11px] font-bold" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}>
+                    <span
+                      className="absolute inset-0 flex items-center justify-center text-white text-[11px] font-bold"
+                      style={{ textShadow: '0 1px 2px rgba(0,0,0,0.4)' }}
+                    >
                       ✓
                     </span>
                   )}
@@ -161,45 +199,23 @@ export default function ColorSizeSelector({
         </div>
       )}
 
-      {/* Jewellery attributes: plain labels separated by a dot, no chips */}
-      {isJewellery && (activeVariant?.material || activeVariant?.purity || activeVariant?.weight > 0) && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" style={{ color: INK_SOFT }}>
-          {[activeVariant?.material, activeVariant?.purity, activeVariant?.weight > 0 ? `${activeVariant.weight}g` : null]
-            .filter(Boolean)
-            .map((label, i, arr) => (
-              <span key={label} className="flex items-center gap-2">
-                <span style={{ color: INK }}>{label}</span>
-                {i < arr.length - 1 && <span style={{ color: LINE }}>·</span>}
-              </span>
-            ))}
-        </div>
-      )}
-
       {/* Size selector: hidden entirely for categories without sizes */}
       {!hideSizes && (
         <div>
-          <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>
-            {isJewellery ? 'Ring/Bangle Size' : 'Size'}
-          </p>
+          <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>Size</p>
 
           <div className="flex gap-2 flex-wrap">
             {activeVariant?.sizes?.map((s) => {
-              const outOfStock = s.stock <= 0;
+              const outOfStock = stockOfSize(s) <= 0;
               const active = activeSize === s.size;
               return (
                 <button
                   key={s.size}
+                  type="button"
                   disabled={outOfStock}
                   onClick={() => onSizeChange(s.size)}
                   className={`${showSizePrices ? 'min-w-[64px] h-[48px] px-3 flex flex-col items-center justify-center leading-tight' : 'min-w-[40px] h-[36px] px-2.5'} text-sm font-medium transition-colors`}
-                  style={{
-                    borderRadius: '8px',
-                    border: `1px solid ${outOfStock ? LINE : active ? PURPLE : LINE}`,
-                    background: active ? PURPLE : PAPER,
-                    color: outOfStock ? DISABLED : active ? PAPER : INK,
-                    textDecoration: outOfStock ? 'line-through' : 'none',
-                    cursor: outOfStock ? 'not-allowed' : 'pointer',
-                  }}
+                  style={chipStyle({ active, disabled: outOfStock })}
                 >
                   {s.size}
                   {showSizePrices && (
@@ -212,97 +228,52 @@ export default function ColorSizeSelector({
             })}
           </div>
 
-          {activeSize && sizeStock(activeSize) <= 5 && sizeStock(activeSize) > 0 && (
+          {activeSize && sizeStock(activeSize) > 0 && sizeStock(activeSize) <= 5 && (
             <p className="mt-2.5 text-xs font-medium" style={{ color: PURPLE }}>
               Only {sizeStock(activeSize)} left in stock
             </p>
           )}
-
-          {/* Size chart: resolved by the parent as product.sizeChart, falling
-              back to category.sizeChart. Opens a swipeable carousel when there's
-              more than one image. */}
-          {hasSizeChart && (
-            <button
-              type="button"
-              onClick={onViewSizeChart}
-              className="mt-2.5 text-xs font-medium underline underline-offset-2"
-              style={{ color: INK_SOFT }}
-            >
-              View size chart{sizeChartImages.length > 1 ? ` (${sizeChartImages.length})` : ''}
-            </button>
-          )}
         </div>
       )}
 
-      {/* Sleeve type selector: product-level, shown only if the admin
-          picked one or more allowed options for this product. */}
-      {hasSleeveOptions && (
-        <div>
-          <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>Sleeve Type</p>
-          <div className="flex gap-2 flex-wrap">
-            {sleeveOptions.map((opt) => {
-              const active = activeSleeve === opt;
-              return (
-                <button
-                  key={opt}
-                  onClick={() => onSleeveChange(opt)}
-                  className="h-[36px] px-3 text-sm font-medium transition-colors"
-                  style={{
-                    borderRadius: '8px',
-                    border: `1px solid ${active ? PURPLE : LINE}`,
-                    background: active ? PURPLE : PAPER,
-                    color: active ? PAPER : INK,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {/* Size guide / dimensions: resolved by the parent as product.sizeChart, falling back to
+          category.sizeChart. Shown even when sizes are hidden, because bags and gifts
+          without sizes still carry dimension photos. */}
+      {(hasSizeChart || (hideSizes && Array.isArray(sizeChartImages) && sizeChartImages.length > 0)) && (
+        <button
+          type="button"
+          onClick={onViewSizeChart}
+          className="-mt-3 text-xs font-medium underline underline-offset-2"
+          style={{ color: INK_SOFT }}
+        >
+          {hideSizes ? 'View dimensions' : 'View size guide'}
+          {sizeChartImages.length > 1 ? ` (${sizeChartImages.length})` : ''}
+        </button>
       )}
 
-      {/* Zip type selector: same pattern as sleeve type */}
-      {hasZipOptions && (
-        <div>
-          <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>Zip Type</p>
-          <div className="flex gap-2 flex-wrap">
-            {zipOptions.map((opt) => {
-              const active = activeZip === opt;
-              return (
-                <button
-                  key={opt}
-                  onClick={() => onZipChange(opt)}
-                  className="h-[36px] px-3 text-sm font-medium transition-colors"
-                  style={{
-                    borderRadius: '8px',
-                    border: `1px solid ${active ? PURPLE : LINE}`,
-                    background: active ? PURPLE : PAPER,
-                    color: active ? PAPER : INK,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {/* Customization groups (optionGroups) */}
+      {groups.map((g) => (
+        <OptionGroupSelector
+          key={g.name}
+          group={g}
+          activeLabel={activeOptions?.[g.name] || ''}
+          onChange={(label) => onOptionChange?.(g.name, label)}
+          formatINR={formatINR}
+        />
+      ))}
 
-      {/* Pant selector: optional add-on. "None" covers "without pant". */}
+      {/* Gift packaging: optional add-on */}
       <AddonSelector
-        label="Pant"
+        label="Gift Packaging"
         options={pantOptions}
         activeId={activePantId}
         onChange={onPantChange}
         formatINR={formatINR}
       />
 
-      {/* Shawl selector: same pattern as Pant */}
+      {/* Extra accessory: optional add-on */}
       <AddonSelector
-        label="Shawl"
+        label="Extra Accessory"
         options={shawlOptions}
         activeId={activeShawlId}
         onChange={onShawlChange}

@@ -23,6 +23,14 @@ const SizeChartModal = dynamic(() => import('@/components/SizeChartModal'), { ss
 const Lightbox = dynamic(() => import('@/components/Lightbox'), { ssr: false });
 const ImageZoomModal = dynamic(() => import('@/components/ImageZoomModal'), { ssr: false });
 
+// Store: crafts, accessories, handbags and gifts.
+// NOTE: field keys (fabric, pantOptions, shawlOptions, sizeChart) are kept as-is so the
+// database, API, cart and orders keep working. Only the labels shown to customers changed:
+//   fabric       -> Material
+//   pantOptions  -> Gift Packaging
+//   shawlOptions -> Extra Accessory
+//   sizeChart    -> Size Guide / Dimensions
+
 // Design tokens: rose pink / champagne gold / maroon (keep in sync with the homepage)
 const INK = '#4A211B';                     // Dark Brown: primary text
 const INK_SOFT = '#8A5F58';                // muted brown: secondary text
@@ -49,18 +57,17 @@ export default function ProductClient({ data }) {
   const { isWishlisted, toggleWishlist } = useWishlist();
   const { product, reviews, related } = data;
 
-  // Category without sizes: the customer never picks a size. The hidden
-  // "One Size" entry is auto-selected so stock / cart / checkout work as usual.
+  // Category without sizes (most bags, crafts and gifts): the customer never picks a size.
+  // The hidden "One Size" entry is auto-selected so stock / cart / checkout work as usual.
   const noSize = product.category?.hasSizes === false || isNoSizeProduct(product);
 
   const [activeVariant, setActiveVariant] = useState(product.variants?.[0] ?? null);
   const [activeImage, setActiveImage] = useState(0);
   const [activeSize, setActiveSize] = useState(noSize ? NO_SIZE : '');
-  // LEGACY fixed sleeve / zip (only used by products not yet re-saved in the admin)
-  const [activeSleeve, setActiveSleeve] = useState('');
-  const [activeZip, setActiveZip] = useState('');
   // Admin-defined option groups: { [groupName]: choiceLabel }
+  // (e.g. Name Engraving, Strap Colour, Gift Wrap)
   const [customPicks, setCustomPicks] = useState({});
+  // Gift Packaging (stored as pantOptions) and Extra Accessory (stored as shawlOptions)
   const [activePantId, setActivePantId] = useState('');
   const [activeShawlId, setActiveShawlId] = useState('');
   const [qty, setQty] = useState(1);
@@ -105,11 +112,11 @@ export default function ProductClient({ data }) {
     : (activeVariant?.compareAtPrice > currentBasePrice ? activeVariant.compareAtPrice : 0);
   const discount = compareBase ? Math.round(((compareBase - currentBasePrice) / compareBase) * 100) : 0;
 
-  // Product's own size chart wins; otherwise fall back to the category's.
-  // (No size chart at all for categories without sizes.)
-  const sizeChartImages = noSize
-    ? []
-    : product.sizeChart?.length ? product.sizeChart : (product.category?.sizeChart || []);
+  // Size guide / dimensions: the product's own images win; otherwise fall back to the category's.
+  // Shown for no-size products too (bags and gifts still need dimensions).
+  const sizeChartImages = product.sizeChart?.length
+    ? product.sizeChart
+    : (product.category?.sizeChart || []);
 
   const selectedSizeStock = getSizeStock(activeVariant, activeSize);
   const sizeOutOfStock = !!activeSize && selectedSizeStock <= 0;
@@ -137,7 +144,7 @@ export default function ProductClient({ data }) {
   );
   const customExtra = customSelections.reduce((sum, s) => sum + s.price, 0);
 
-  // Add-ons and custom options are never discounted: they're added at full price.
+  // Gift packaging, extra accessories and custom options are never discounted: added at full price.
   const addonTotal = (selectedPant?.price || 0) + (selectedShawl?.price || 0) + customExtra;
   const unitPrice = currentBasePrice + addonTotal;
   const unitCompareAtPrice = compareBase ? compareBase + addonTotal : 0;
@@ -225,12 +232,14 @@ export default function ProductClient({ data }) {
     setQty((q) => (s > 0 && s !== Infinity ? Math.min(q, s) : 1));
   }
 
+  // Gift Packaging
   function handlePantChange(id) {
     setActivePantId(id);
     const s = computeStock(activeVariant, activeSize, id, activeShawlId);
     if (s !== Infinity) setQty((q) => Math.min(q, Math.max(s, 1)));
   }
 
+  // Extra Accessory
   function handleShawlChange(id) {
     setActiveShawlId(id);
     const s = computeStock(activeVariant, activeSize, activePantId, id);
@@ -250,14 +259,17 @@ export default function ProductClient({ data }) {
       image: activeVariant.images?.[0],
       color: activeVariant.color,
       size: activeSize,
-      sleeveType: activeSleeve,
-      zipType: activeZip,
+      // Legacy clothing fields: no longer used, sent empty so older cart/order code keeps working
+      sleeveType: '',
+      zipType: '',
       // Admin-defined options the customer picked: [{ group, choice, price }]
       // (the server re-checks these and recalculates the price itself)
       customSelections,
+      // Gift Packaging (key kept as pantOption)
       pantOption: selectedPant
         ? { id: selectedPant._id, name: selectedPant.name, price: selectedPant.price, image: selectedPant.image, sku: selectedPant.sku }
         : null,
+      // Extra Accessory (key kept as shawlOption)
       shawlOption: selectedShawl
         ? { id: selectedShawl._id, name: selectedShawl.name, price: selectedShawl.price, image: selectedShawl.image, sku: selectedShawl.sku }
         : null,
@@ -275,15 +287,13 @@ export default function ProductClient({ data }) {
   function validateAndAdd() {
     // A size is only required for categories that use sizes
     if (!noSize && !activeSize) { toast.error('Please select a size'); return false; }
-    if (product.sleeveOptions?.length && !activeSleeve) { toast.error('Please select a sleeve type'); return false; }
-    if (product.zipOptions?.length && !activeZip) { toast.error('Please select a zip type'); return false; }
     for (const g of optionGroups) {
       if (g.required !== false && !customPicks[g.name]) {
         toast.error(`Please select ${g.name}`);
         return false;
       }
     }
-    if (stock <= 0) { toast.error(noSize ? 'This item is out of stock' : 'This combination is out of stock'); return false; }
+    if (stock <= 0) { toast.error('This item is out of stock'); return false; }
     if (qty > stock) {
       toast.error(`Only ${stock} left in stock`);
       setQty(stock);
@@ -500,13 +510,15 @@ export default function ProductClient({ data }) {
               </p>
             )}
 
+            {/* Material (stored as `fabric`) */}
             {product.fabric && (
               <p className="hidden sm:block text-sm mt-3" style={{ color: INK_SOFT }}>
-                Fabric <span style={{ color: INK }}>— {product.fabric}</span>
+                Material <span style={{ color: INK }}>— {product.fabric}</span>
               </p>
             )}
 
             <div className="mt-4 pt-4 sm:mt-8 sm:pt-8" style={{ borderTop: `1px solid ${LINE}` }}>
+              {/* Inside ColorSizeSelector: pantOptions = "Gift Packaging", shawlOptions = "Extra Accessory" */}
               <ColorSizeSelector
                 variants={product.variants}
                 activeVariant={activeVariant}
@@ -517,12 +529,6 @@ export default function ProductClient({ data }) {
                 categoryType={product.category?.type}
                 sizeChartImages={sizeChartImages}
                 onViewSizeChart={() => setSizeChartOpen(true)}
-                sleeveOptions={product.sleeveOptions}
-                zipOptions={product.zipOptions}
-                activeSleeve={activeSleeve}
-                onSleeveChange={setActiveSleeve}
-                activeZip={activeZip}
-                onZipChange={setActiveZip}
                 pantOptions={product.pantOptions}
                 activePantId={activePantId}
                 onPantChange={handlePantChange}

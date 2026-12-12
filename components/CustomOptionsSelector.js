@@ -3,10 +3,12 @@
 // Rose pink / champagne gold tokens, same as the product page selectors.
 const INK = '#4A211B';       // Dark Brown: text
 const INK_SOFT = '#8A625C';  // muted brown: labels
-const PURPLE = '#702D24';    // Deep Maroon: selected choice, required mark
+const MAROON = '#702D24';    // Deep Maroon: selected choice, required mark
 const LINE = '#B76E79';      // Rose Gold: borders
 const PAPER = '#FFFFFF';     // Pure White: chips
 
+// Customization options for crafts, accessories, handbags and gifts
+// (e.g. Name Engraving, Strap Colour, Gift Wrap).
 // groups: product.optionGroups
 // picks:  { [groupName]: choiceLabel }
 // onPick(groupName, choiceLabelOrEmpty)
@@ -21,7 +23,7 @@ export default function CustomOptionsSelector({ groups, picks, onPick, formatINR
           <div key={g.name}>
             <p className="text-sm mb-2" style={{ color: INK_SOFT }}>
               {g.name}
-              {g.required !== false && <span style={{ color: PURPLE }}> *</span>}
+              {g.required !== false && <span style={{ color: MAROON }}> *</span>}
               {selected && <span style={{ color: INK }}> — {selected}</span>}
             </p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={g.name}>
@@ -37,8 +39,8 @@ export default function CustomOptionsSelector({ groups, picks, onPick, formatINR
                     className="px-3.5 py-2 text-sm transition-colors"
                     style={{
                       borderRadius: '8px',
-                      border: `1px solid ${active ? PURPLE : LINE}`,
-                      background: active ? PURPLE : PAPER,
+                      border: `1px solid ${active ? MAROON : LINE}`,
+                      background: active ? MAROON : PAPER,
                       color: active ? PAPER : INK,
                     }}
                   >

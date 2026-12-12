@@ -12,11 +12,11 @@ import { applyDiscount } from '@/lib/discount';
 import { formatINR } from '@/lib/utils';
 import { NO_SIZE } from '@/lib/noSize';
 
-// Design tokens: rose pink / champagne gold theme
+// Design tokens: rose pink / champagne gold / maroon theme
 const INK = '#4A211B';          // Dark Brown: text
 const INK_SOFT = '#8A625C';     // muted brown: labels and hints
-const PURPLE = '#702D24';       // Deep Maroon: headings, focus, outlines, checkboxes
-const GOLD = '#D96B91';         // Rose Pink: submit button
+const MAROON = '#702D24';       // Deep Maroon: headings, focus, outlines, checkboxes
+const ROSE = '#D96B91';         // Rose Pink: submit button
 const WASH = '#FDF2F5';         // Soft Pink: upload tiles
 const LINE = '#B76E79';         // Rose Gold: borders
 const PAPER = '#FFFFFF';        // Pure White: cards and inputs
@@ -81,9 +81,7 @@ function normalizeDiscount(d) {
   };
 }
 
-// Admin-defined option groups. Old products only have the fixed sleeve / zip
-// checkboxes, so convert those into groups the first time they are opened
-// (nothing is lost; saving stores them as optionGroups).
+// Admin-defined customization option groups (e.g. Name Engraving, Strap Colour, Gift Wrap).
 function buildInitialOptionGroups(p) {
   if (p.optionGroups?.length) {
     return p.optionGroups.map((g) => ({
@@ -92,22 +90,7 @@ function buildInitialOptionGroups(p) {
       choices: (g.choices || []).map((c) => ({ label: c.label, price: c.price || '' })),
     }));
   }
-  const groups = [];
-  if (p.sleeveOptions?.length) {
-    groups.push({
-      name: 'Sleeve Type',
-      required: true,
-      choices: p.sleeveOptions.map((label) => ({ label, price: '' })),
-    });
-  }
-  if (p.zipOptions?.length) {
-    groups.push({
-      name: 'Zip Type',
-      required: true,
-      choices: p.zipOptions.map((label) => ({ label, price: '' })),
-    });
-  }
-  return groups;
+  return [];
 }
 
 // Shared input style
@@ -142,7 +125,7 @@ const cardStyle = {
 const sectionHeadStyle = {
   fontSize: '11px',
   fontWeight: '500',
-  color: PURPLE,
+  color: MAROON,
   textTransform: 'uppercase',
   letterSpacing: '0.14em',
   fontFamily: 'sans-serif',
@@ -179,7 +162,7 @@ function ImageSlot({ value, onChange, onRemove, showRemove }) {
           width: '48px',
           height: '48px',
           borderRadius: '4px',
-          border: `1.5px dashed ${PURPLE}`,
+          border: `1.5px dashed ${MAROON}`,
           background: WASH,
           display: 'flex',
           alignItems: 'center',
@@ -192,10 +175,10 @@ function ImageSlot({ value, onChange, onRemove, showRemove }) {
         ) : uploading ? (
           <Loader2 size={16} className="animate-spin" style={{ color: INK }} />
         ) : (
-          <Upload size={14} style={{ color: PURPLE }} />
+          <Upload size={14} style={{ color: MAROON }} />
         )}
         {uploading && value && (
-          <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(255,245,232,0.7)' }}>
+          <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(253,242,245,0.7)' }}>
             <Loader2 size={14} className="animate-spin" style={{ color: INK }} />
           </div>
         )}
@@ -207,7 +190,7 @@ function ImageSlot({ value, onChange, onRemove, showRemove }) {
         style={{ ...inputStyle, marginTop: 0, flex: 1 }}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+        onFocus={(e) => (e.target.style.borderColor = MAROON)}
         onBlur={(e) => (e.target.style.borderColor = LINE)}
       />
 
@@ -220,10 +203,10 @@ function ImageSlot({ value, onChange, onRemove, showRemove }) {
   );
 }
 
-// Reusable editor for a list of named add-on options (pants / shawls).
+// Reusable editor for a list of named add-on options (Gift Packaging / Extra Accessory).
 // Each option gets its own image, extra price (added on top of the
 // variant price when a customer picks it), stock, and optional SKU.
-function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
+function AddonOptionsEditor({ title, nameHint, options, onAdd, onUpdate, onRemove }) {
   return (
     <div style={cardStyle}>
       <div className="flex items-center justify-between mb-3">
@@ -234,8 +217,8 @@ function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
           className="flex items-center gap-1 text-sm font-medium px-3 py-1.5"
           style={{
             background: PAPER,
-            color: PURPLE,
-            border: `1px solid ${PURPLE}`,
+            color: MAROON,
+            border: `1px solid ${MAROON}`,
             borderRadius: '4px',
             fontFamily: 'sans-serif',
             cursor: 'pointer',
@@ -263,11 +246,11 @@ function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
           />
           <div className="grid sm:grid-cols-4 gap-2 flex-1">
             <input
-              placeholder="Name (e.g. Cotton Palazzo)"
+              placeholder={nameHint}
               style={{ ...inputStyle, marginTop: 0 }}
               value={opt.name}
               onChange={(e) => onUpdate(idx, 'name', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
             <input
@@ -276,7 +259,7 @@ function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
               style={{ ...inputStyle, marginTop: 0 }}
               value={opt.price}
               onChange={(e) => onUpdate(idx, 'price', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
             <input
@@ -285,7 +268,7 @@ function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
               style={{ ...inputStyle, marginTop: 0 }}
               value={opt.stock}
               onChange={(e) => onUpdate(idx, 'stock', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
             <input
@@ -293,7 +276,7 @@ function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
               style={{ ...inputStyle, marginTop: 0 }}
               value={opt.sku}
               onChange={(e) => onUpdate(idx, 'sku', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
           </div>
@@ -315,6 +298,13 @@ export default function ProductForm({ initial, productId }) {
   const router = useRouter();
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(() => {
+    // Store: crafts, accessories, handbags and gifts.
+    // NOTE: field keys (fabric, pantOptions, shawlOptions, sizeChart) are kept as-is
+    // so the database and API keep working. Only the labels shown to the admin changed:
+    //   fabric       -> Material
+    //   pantOptions  -> Gift Packaging Options
+    //   shawlOptions -> Extra Accessory Options
+    //   sizeChart    -> Size Guide / Dimensions
     const base = initial || {
       name: '', slug: '', sku: '', description: '', category: '', fabric: '', tags: [], weight: '',
       variants: [emptyVariant()],
@@ -433,7 +423,7 @@ export default function ProductForm({ initial, productId }) {
   function addVariant() { setForm((f) => ({ ...f, variants: [...f.variants, emptyVariant()] })); }
   function removeVariant(idx) { setForm((f) => ({ ...f, variants: f.variants.filter((_, i) => i !== idx) })); }
 
-  // Pant / Shawl option list handlers: same shape, different field name.
+  // Gift packaging / extra accessory option list handlers: same shape, different field name.
   function addAddonOption(field) {
     setForm((f) => ({ ...f, [field]: [...(f[field] || []), emptyAddonOption()] }));
   }
@@ -448,7 +438,7 @@ export default function ProductForm({ initial, productId }) {
     setForm((f) => ({ ...f, [field]: (f[field] || []).filter((_, i) => i !== idx) }));
   }
 
-  // Size chart: supports multiple images. Selecting several files at once
+  // Size guide / dimensions: supports multiple images. Selecting several files at once
   // uploads each in turn and appends every resulting URL to the array.
   async function handleSizeChartFilesChange(e) {
     const files = Array.from(e.target.files || []);
@@ -462,7 +452,7 @@ export default function ProductForm({ initial, productId }) {
         uploaded.push(await uploadFile(file, 'sizecharts'));
       }
       setForm((f) => ({ ...f, sizeChart: [...(f.sizeChart || []), ...uploaded] }));
-      toast.success(`${uploaded.length} size chart image${uploaded.length > 1 ? 's' : ''} uploaded`);
+      toast.success(`${uploaded.length} size guide image${uploaded.length > 1 ? 's' : ''} uploaded`);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -566,8 +556,8 @@ export default function ProductForm({ initial, productId }) {
       ...form,
       weight: Math.max(0, Number(form.weight) || 0), // grams, manual entry
       sizeChart: form.sizeChart || [],
-      // Sleeve / zip are now regular option groups; clear the legacy fields so
-      // the product page doesn't show them twice.
+      // Legacy clothing fields are no longer used; clear them so the product
+      // page doesn't show them. Customizations now live in optionGroups.
       sleeveOptions: [],
       zipOptions: [],
       optionGroups: groupsToSave,
@@ -583,6 +573,7 @@ export default function ProductForm({ initial, productId }) {
         startsAt: d.startsAt ? new Date(d.startsAt).toISOString() : null,
         endsAt: d.endsAt ? new Date(d.endsAt).toISOString() : null,
       },
+      // Gift packaging options (stored as pantOptions)
       pantOptions: (form.pantOptions || [])
         .filter((o) => o.name?.trim())
         .map((o) => ({
@@ -592,6 +583,7 @@ export default function ProductForm({ initial, productId }) {
           stock: Number(o.stock) || 0,
           sku: o.sku || '',
         })),
+      // Extra accessory options (stored as shawlOptions)
       shawlOptions: (form.shawlOptions || [])
         .filter((o) => o.name?.trim())
         .map((o) => ({
@@ -668,9 +660,10 @@ export default function ProductForm({ initial, productId }) {
             <input
               required
               style={inputStyle}
+              placeholder="e.g. Handwoven Jute Tote Bag"
               value={form.name}
               onChange={(e) => update('name', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
           </div>
@@ -691,7 +684,7 @@ export default function ProductForm({ initial, productId }) {
               style={inputStyle}
               value={form.category?._id || form.category}
               onChange={(e) => update('category', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             >
               <option value="">Select category</option>
@@ -708,12 +701,13 @@ export default function ProductForm({ initial, productId }) {
             )}
           </div>
           <div>
-            <label style={labelStyle}>Fabric</label>
+            <label style={labelStyle}>Material</label>
             <input
               style={inputStyle}
+              placeholder="e.g. Leather, Jute, Canvas, Resin, Wood"
               value={form.fabric}
               onChange={(e) => update('fabric', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
           </div>
@@ -721,9 +715,10 @@ export default function ProductForm({ initial, productId }) {
             <label style={labelStyle}>Tags (comma separated)</label>
             <input
               style={inputStyle}
+              placeholder="e.g. handmade, birthday, wedding gift"
               value={Array.isArray(form.tags) ? form.tags.join(', ') : ''}
               onChange={(e) => update('tags', e.target.value.split(',').map((t) => t.trim()).filter(Boolean))}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
           </div>
@@ -733,11 +728,11 @@ export default function ProductForm({ initial, productId }) {
               type="number"
               min="0"
               step="1"
-              placeholder="e.g. 450 (weight of one piece)"
+              placeholder="e.g. 450 (weight of one piece, packed)"
               style={inputStyle}
               value={form.weight ?? ''}
               onChange={(e) => update('weight', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
           </div>
@@ -748,51 +743,50 @@ export default function ProductForm({ initial, productId }) {
               rows={3}
               value={form.description}
               onChange={(e) => update('description', e.target.value)}
-              onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+              onFocus={(e) => (e.target.style.borderColor = MAROON)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
           </div>
 
-          {/* Size chart: one or more images. If left empty, the storefront
-              falls back to this product's category size chart. Hidden for no-size categories. */}
-          {hasSizes && (
-            <div className="sm:col-span-2">
-              <label style={labelStyle}>
-                Size Chart <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: 0 }}>
-                  (optional — shown as a gallery on the product page; falls back to the category's size chart if left empty)
-                </span>
-              </label>
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-3 mt-2">
-                {(form.sizeChart || []).map((url, idx) => (
-                  <div key={idx} className="relative aspect-square overflow-hidden" style={{ borderRadius: '4px', border: `1px solid ${LINE}` }}>
-                    <img src={url} alt="" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removeSizeChartImage(idx)}
-                      className="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center"
-                      style={{ background: 'rgba(36,5,47,0.7)', color: PAPER }}
-                      aria-label="Remove size chart image"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  disabled={sizeChartUploading}
-                  onClick={() => sizeChartFileRef.current?.click()}
-                  className="aspect-square flex flex-col items-center justify-center gap-1 disabled:opacity-50"
-                  style={{ borderRadius: '4px', border: `1.5px dashed ${PURPLE}`, background: WASH, color: PURPLE, cursor: 'pointer' }}
-                >
-                  {sizeChartUploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-                  <span style={{ fontSize: '10px', fontFamily: 'sans-serif' }}>{sizeChartUploading ? 'Uploading…' : 'Add'}</span>
-                </button>
-              </div>
-              <input ref={sizeChartFileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleSizeChartFilesChange} />
+          {/* Size guide / dimensions: one or more images. If left empty, the storefront
+              falls back to this product's category size guide. Shown for ALL categories,
+              because bags and gifts without sizes still need dimensions. */}
+          <div className="sm:col-span-2">
+            <label style={labelStyle}>
+              Size Guide / Dimensions <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: 0 }}>
+                (optional — e.g. a photo showing bag length × width × height; falls back to the category's guide if left empty)
+              </span>
+            </label>
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-3 mt-2">
+              {(form.sizeChart || []).map((url, idx) => (
+                <div key={idx} className="relative aspect-square overflow-hidden" style={{ borderRadius: '4px', border: `1px solid ${LINE}` }}>
+                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removeSizeChartImage(idx)}
+                    className="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center"
+                    style={{ background: 'rgba(112,45,36,0.8)', color: PAPER }}
+                    aria-label="Remove size guide image"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                disabled={sizeChartUploading}
+                onClick={() => sizeChartFileRef.current?.click()}
+                className="aspect-square flex flex-col items-center justify-center gap-1 disabled:opacity-50"
+                style={{ borderRadius: '4px', border: `1.5px dashed ${MAROON}`, background: WASH, color: MAROON, cursor: 'pointer' }}
+              >
+                {sizeChartUploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                <span style={{ fontSize: '10px', fontFamily: 'sans-serif' }}>{sizeChartUploading ? 'Uploading…' : 'Add'}</span>
+              </button>
             </div>
-          )}
+            <input ref={sizeChartFileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleSizeChartFilesChange} />
+          </div>
 
-          {/* Customization options: admin-defined types (e.g. Sleeve Type, Zip Type)
+          {/* Customization options: admin-defined types (e.g. Name Engraving, Strap Colour, Gift Wrap)
               with choices (sub-types) and an optional extra price per choice. */}
           <div className="sm:col-span-2">
             <OptionGroupsEditor
@@ -816,7 +810,7 @@ export default function ProductForm({ initial, productId }) {
                     name="freeShippingMode"
                     checked={shipMode === val}
                     onChange={() => setShipMode(val)}
-                    style={{ accentColor: PURPLE, width: '15px', height: '15px' }}
+                    style={{ accentColor: MAROON, width: '15px', height: '15px' }}
                   />
                   {text}
                 </label>
@@ -826,7 +820,7 @@ export default function ProductForm({ initial, productId }) {
             {shipMode === 'states' && (
               <div className="mt-3">
                 <div className="flex gap-4 mb-2" style={{ fontSize: '12px', fontFamily: 'sans-serif' }}>
-                  <button type="button" style={{ color: PURPLE, fontWeight: 500 }} onClick={() => update('freeShippingStates', [...INDIAN_STATES])}>
+                  <button type="button" style={{ color: MAROON, fontWeight: 500 }} onClick={() => update('freeShippingStates', [...INDIAN_STATES])}>
                     Select all
                   </button>
                   <button type="button" style={{ color: INK_SOFT, fontWeight: 500 }} onClick={() => update('freeShippingStates', [])}>
@@ -844,7 +838,7 @@ export default function ProductForm({ initial, productId }) {
                         type="checkbox"
                         checked={(form.freeShippingStates || []).includes(st)}
                         onChange={() => toggleArrayValue('freeShippingStates', st)}
-                        style={{ accentColor: PURPLE, width: '15px', height: '15px' }}
+                        style={{ accentColor: MAROON, width: '15px', height: '15px' }}
                       />
                       {st}
                     </label>
@@ -877,7 +871,7 @@ export default function ProductForm({ initial, productId }) {
                   type="checkbox"
                   checked={!!form[key]}
                   onChange={(e) => update(key, e.target.checked)}
-                  style={{ accentColor: PURPLE, width: '15px', height: '15px' }}
+                  style={{ accentColor: MAROON, width: '15px', height: '15px' }}
                 />
                 {label}
               </label>
@@ -896,19 +890,19 @@ export default function ProductForm({ initial, productId }) {
             className="flex items-center gap-1 text-sm font-medium px-4 py-2 transition-colors"
             style={{
               background: PAPER,
-              color: PURPLE,
-              border: `1px solid ${PURPLE}`,
+              color: MAROON,
+              border: `1px solid ${MAROON}`,
               borderRadius: '4px',
               fontFamily: 'sans-serif',
               cursor: 'pointer',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = PURPLE;
+              e.currentTarget.style.background = MAROON;
               e.currentTarget.style.color = PAPER;
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = PAPER;
-              e.currentTarget.style.color = PURPLE;
+              e.currentTarget.style.color = MAROON;
             }}
           >
             <Plus size={16} /> Add Variant
@@ -941,11 +935,11 @@ export default function ProductForm({ initial, productId }) {
 
             <div className="grid sm:grid-cols-4 gap-3 mb-3">
               <input
-                placeholder="Color name (e.g. Green)"
+                placeholder="Colour name (e.g. Tan Brown)"
                 style={inputStyle}
                 value={v.color}
                 onChange={(e) => updateVariant(vIdx, 'color', e.target.value)}
-                onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                onFocus={(e) => (e.target.style.borderColor = MAROON)}
                 onBlur={(e) => (e.target.style.borderColor = LINE)}
               />
               <input
@@ -960,7 +954,7 @@ export default function ProductForm({ initial, productId }) {
                 style={inputStyle}
                 value={v.price}
                 onChange={(e) => updateVariant(vIdx, 'price', e.target.value)}
-                onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                onFocus={(e) => (e.target.style.borderColor = MAROON)}
                 onBlur={(e) => (e.target.style.borderColor = LINE)}
               />
               <input
@@ -969,7 +963,7 @@ export default function ProductForm({ initial, productId }) {
                 style={inputStyle}
                 value={v.compareAtPrice}
                 onChange={(e) => updateVariant(vIdx, 'compareAtPrice', e.target.value)}
-                onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                onFocus={(e) => (e.target.style.borderColor = MAROON)}
                 onBlur={(e) => (e.target.style.borderColor = LINE)}
               />
             </div>
@@ -989,7 +983,7 @@ export default function ProductForm({ initial, productId }) {
             <button
               type="button"
               onClick={() => addVariantImage(vIdx)}
-              style={{ fontSize: '12px', color: PURPLE, fontFamily: 'sans-serif', fontWeight: '500', marginBottom: '12px', cursor: 'pointer' }}
+              style={{ fontSize: '12px', color: MAROON, fontFamily: 'sans-serif', fontWeight: '500', marginBottom: '12px', cursor: 'pointer' }}
             >
               + Add another image
             </button>
@@ -1015,7 +1009,7 @@ export default function ProductForm({ initial, productId }) {
                         name={`stockMode-${vIdx}`}
                         checked={(v.stockMode || 'size') === val}
                         onChange={() => updateVariant(vIdx, 'stockMode', val)}
-                        style={{ accentColor: PURPLE, width: '15px', height: '15px' }}
+                        style={{ accentColor: MAROON, width: '15px', height: '15px' }}
                       />
                       {text}
                     </label>
@@ -1035,7 +1029,7 @@ export default function ProductForm({ initial, productId }) {
                       style={{ ...inputStyle, maxWidth: '260px' }}
                       value={v.commonStock ?? ''}
                       onChange={(e) => updateVariant(vIdx, 'commonStock', e.target.value)}
-                      onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                      onFocus={(e) => (e.target.style.borderColor = MAROON)}
                       onBlur={(e) => (e.target.style.borderColor = LINE)}
                     />
                     <p style={{ fontSize: '11px', color: INK_SOFT, fontFamily: 'sans-serif', marginTop: '6px' }}>
@@ -1054,11 +1048,11 @@ export default function ProductForm({ initial, productId }) {
                 {v.sizes.map((s, sIdx) => (
                   <div key={sIdx} className="flex flex-wrap gap-2 mb-2 items-center">
                     <input
-                      placeholder="Size (e.g. M, 38, Free Size)"
+                      placeholder="Size (e.g. Small, Medium, Large)"
                       style={{ ...inputStyle, width: '140px', marginTop: 0 }}
                       value={s.size}
                       onChange={(e) => updateSize(vIdx, sIdx, 'size', e.target.value)}
-                      onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                      onFocus={(e) => (e.target.style.borderColor = MAROON)}
                       onBlur={(e) => (e.target.style.borderColor = LINE)}
                     />
                     {!isCommonMode && (
@@ -1068,7 +1062,7 @@ export default function ProductForm({ initial, productId }) {
                         style={{ ...inputStyle, width: '90px', marginTop: 0 }}
                         value={s.stock}
                         onChange={(e) => updateSize(vIdx, sIdx, 'stock', e.target.value)}
-                        onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                        onFocus={(e) => (e.target.style.borderColor = MAROON)}
                         onBlur={(e) => (e.target.style.borderColor = LINE)}
                       />
                     )}
@@ -1079,7 +1073,7 @@ export default function ProductForm({ initial, productId }) {
                       style={{ ...inputStyle, width: '140px', marginTop: 0 }}
                       value={s.price ?? ''}
                       onChange={(e) => updateSize(vIdx, sIdx, 'price', e.target.value)}
-                      onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                      onFocus={(e) => (e.target.style.borderColor = MAROON)}
                       onBlur={(e) => (e.target.style.borderColor = LINE)}
                     />
                     <input
@@ -1087,7 +1081,7 @@ export default function ProductForm({ initial, productId }) {
                       style={{ ...inputStyle, flex: 1, minWidth: '120px', marginTop: 0 }}
                       value={s.sku}
                       onChange={(e) => updateSize(vIdx, sIdx, 'sku', e.target.value)}
-                      onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                      onFocus={(e) => (e.target.style.borderColor = MAROON)}
                       onBlur={(e) => (e.target.style.borderColor = LINE)}
                     />
                     <button
@@ -1103,7 +1097,7 @@ export default function ProductForm({ initial, productId }) {
                 <button
                   type="button"
                   onClick={() => addSize(vIdx)}
-                  style={{ fontSize: '12px', color: PURPLE, fontFamily: 'sans-serif', fontWeight: '500', cursor: 'pointer' }}
+                  style={{ fontSize: '12px', color: MAROON, fontFamily: 'sans-serif', fontWeight: '500', cursor: 'pointer' }}
                 >
                   + Add size
                 </button>
@@ -1125,7 +1119,7 @@ export default function ProductForm({ initial, productId }) {
                     style={{ ...inputStyle, width: '110px', marginTop: 0 }}
                     value={v.sizes?.[0]?.stock ?? 0}
                     onChange={(e) => updateSize(vIdx, 0, 'stock', e.target.value)}
-                    onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                    onFocus={(e) => (e.target.style.borderColor = MAROON)}
                     onBlur={(e) => (e.target.style.borderColor = LINE)}
                   />
                   <input
@@ -1135,7 +1129,7 @@ export default function ProductForm({ initial, productId }) {
                     style={{ ...inputStyle, width: '150px', marginTop: 0 }}
                     value={v.sizes?.[0]?.price ?? ''}
                     onChange={(e) => updateSize(vIdx, 0, 'price', e.target.value)}
-                    onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                    onFocus={(e) => (e.target.style.borderColor = MAROON)}
                     onBlur={(e) => (e.target.style.borderColor = LINE)}
                   />
                   <input
@@ -1143,7 +1137,7 @@ export default function ProductForm({ initial, productId }) {
                     style={{ ...inputStyle, flex: 1, minWidth: '120px', marginTop: 0 }}
                     value={v.sizes?.[0]?.sku ?? ''}
                     onChange={(e) => updateSize(vIdx, 0, 'sku', e.target.value)}
-                    onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                    onFocus={(e) => (e.target.style.borderColor = MAROON)}
                     onBlur={(e) => (e.target.style.borderColor = LINE)}
                   />
                 </div>
@@ -1168,7 +1162,7 @@ export default function ProductForm({ initial, productId }) {
               type="checkbox"
               checked={!!form.discount?.isActive}
               onChange={(e) => updateDiscount('isActive', e.target.checked)}
-              style={{ accentColor: PURPLE, width: '15px', height: '15px' }}
+              style={{ accentColor: MAROON, width: '15px', height: '15px' }}
             />
             Show in Discounts section
           </label>
@@ -1187,7 +1181,7 @@ export default function ProductForm({ initial, productId }) {
                   style={inputStyle}
                   value={form.discount.type}
                   onChange={(e) => updateDiscount('type', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                  onFocus={(e) => (e.target.style.borderColor = MAROON)}
                   onBlur={(e) => (e.target.style.borderColor = LINE)}
                 >
                   <option value="percent">Percent (% off)</option>
@@ -1203,7 +1197,7 @@ export default function ProductForm({ initial, productId }) {
                   style={inputStyle}
                   value={form.discount.value}
                   onChange={(e) => updateDiscount('value', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                  onFocus={(e) => (e.target.style.borderColor = MAROON)}
                   onBlur={(e) => (e.target.style.borderColor = LINE)}
                 />
               </div>
@@ -1214,7 +1208,7 @@ export default function ProductForm({ initial, productId }) {
                   style={inputStyle}
                   value={form.discount.startsAt}
                   onChange={(e) => updateDiscount('startsAt', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                  onFocus={(e) => (e.target.style.borderColor = MAROON)}
                   onBlur={(e) => (e.target.style.borderColor = LINE)}
                 />
               </div>
@@ -1225,7 +1219,7 @@ export default function ProductForm({ initial, productId }) {
                   style={inputStyle}
                   value={form.discount.endsAt}
                   onChange={(e) => updateDiscount('endsAt', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PURPLE)}
+                  onFocus={(e) => (e.target.style.borderColor = MAROON)}
                   onBlur={(e) => (e.target.style.borderColor = LINE)}
                 />
               </div>
@@ -1234,29 +1228,31 @@ export default function ProductForm({ initial, productId }) {
             {discountPreview != null && (
               <p style={{ fontSize: '13px', color: INK, fontFamily: 'sans-serif', marginTop: '12px' }}>
                 Lowest price: {formatINR(previewBasePrice)} →{' '}
-                <b style={{ color: PURPLE }}>{formatINR(discountPreview)}</b> in the Discounts section
+                <b style={{ color: MAROON }}>{formatINR(discountPreview)}</b> in the Discounts section
               </p>
             )}
             <p style={{ fontSize: '11px', color: INK_SOFT, fontFamily: 'sans-serif', marginTop: '6px' }}>
-              The discount applies to the size/variant price only. Pant, shawl and customization extras are charged in full.
+              The discount applies to the size/variant price only. Gift packaging, extra accessory and customization extras are charged in full.
               Leave start and end empty to run it until you switch it off.
             </p>
           </>
         )}
       </div> */}
 
-      {/* Pant Options: optional, product-level, admin can add any number */}
+      {/* Gift Packaging Options (stored as pantOptions): optional, product-level */}
       <AddonOptionsEditor
-        title="Pant Options"
+        title="Gift Packaging Options"
+        nameHint="Name (e.g. Gift Box, Gift Bag, Ribbon Wrap)"
         options={form.pantOptions}
         onAdd={() => addAddonOption('pantOptions')}
         onUpdate={(idx, key, value) => updateAddonOption('pantOptions', idx, key, value)}
         onRemove={(idx) => removeAddonOption('pantOptions', idx)}
       />
 
-      {/* Shawl Options: optional, product-level, admin can add any number */}
+      {/* Extra Accessory Options (stored as shawlOptions): optional, product-level */}
       <AddonOptionsEditor
-        title="Shawl Options"
+        title="Extra Accessory Options"
+        nameHint="Name (e.g. Keychain, Strap, Matching Pouch)"
         options={form.shawlOptions}
         onAdd={() => addAddonOption('shawlOptions')}
         onUpdate={(idx, key, value) => updateAddonOption('shawlOptions', idx, key, value)}
@@ -1268,8 +1264,8 @@ export default function ProductForm({ initial, productId }) {
         disabled={saving}
         className="w-full sm:w-auto px-8 py-3 font-semibold text-sm transition-opacity"
         style={{
-          background: GOLD,
-          color: INK,
+          background: ROSE,
+          color: PAPER,
           border: 'none',
           borderRadius: '4px',
           fontFamily: 'sans-serif',
