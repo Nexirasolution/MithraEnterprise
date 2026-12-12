@@ -1,20 +1,26 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { dbConnect } from '@/lib/mongodb';
 import Order from '@/models/Order';
 import { requireAdmin } from '@/lib/apiAuth';
 
-// Public: track/view a single order (used on order-success page)
+const notFound = () => NextResponse.json({ error: 'Order not found' }, { status: 404 });
+
+// Public: track/view a single order. Courier costs are hidden.
 export async function GET(req, { params }) {
   await dbConnect();
-  const order = await Order.findOne({ $or: [{ _id: params.id }, { orderNumber: params.id }] });
-  if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-  return NextResponse.json({ order });
+  const filter = mongoose.isValidObjectId(params.id) ? { _id: params.id } : { orderNumber: params.id };
+  const order = await Order.findOne(filter).select('-courier.charge -courier.paid -courier.paidAt -courier.by');
+  return order ? NextResponse.json({ order }) : notFound();
 }
 
 export const PUT = requireAdmin(async (req, { params }) => {
   await dbConnect();
-  const body = await req.json();
-  const order = await Order.findByIdAndUpdate(params.id, body, { new: true });
-  if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-  return NextResponse.json({ order });
+  const { courier, ...update } = await req.json();
+  // Update courier fields one by one so the price and payment status are not wiped.
+  for (const [key, value] of Object.entries(courier || {})) {
+    if (['partner', 'trackingId', 'awbNumber'].includes(key)) update[`courier.${key}`] = value;
+  }
+  const order = await Order.findByIdAndUpdate(params.id, update, { new: true });
+  return order ? NextResponse.json({ order }) : notFound();
 });

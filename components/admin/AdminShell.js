@@ -4,9 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, Package, ListTree, ShoppingCart, Boxes, Image as ImageIcon, Sparkles, BellRing,
-  Clapperboard, Star, Ticket, Layers, FileBarChart, Settings as SettingsIcon, Menu, X, LogOut, Percent,
-  Receipt
+  LayoutDashboard, Package, ListTree, ShoppingCart, Boxes, Image as ImageIcon,
+  Settings as SettingsIcon, Menu, X, LogOut, Truck
 } from 'lucide-react';
 
 // Theme: rose pink / champagne gold / maroon (keep in sync with the homepage)
@@ -25,22 +24,14 @@ const navIdle =
   'text-[#8A5F58] hover:bg-[#F8DDE6] hover:text-[#4A211B]';
 
 const NAV = [
-  { href: '/admin',            label: 'Dashboard',       icon: LayoutDashboard },
-  { href: '/admin/products',   label: 'Products',        icon: Package },
-  // { href: '/admin/discounts',  label: 'Discounts',       icon: Percent },
-  { href: '/admin/categories', label: 'Categories',      icon: ListTree },
-  { href: '/admin/orders',     label: 'Orders',          icon: ShoppingCart },
-  // { href: '/admin/invoices',   label: 'Invoices',        icon: Receipt },
-  { href: '/admin/inventory',  label: 'Inventory',       icon: Boxes },
-  // { href: '/admin/notify',     label: 'Notify Requests', icon: BellRing },
-  // { href: '/admin/combos',     label: 'Combo Offers',    icon: Layers },
-  { href: '/admin/banners',    label: 'Banners',         icon: ImageIcon },
-  // { href: '/admin/reels',      label: 'Shop by Reels',   icon: Clapperboard },
-  // { href: '/admin/reviews',    label: 'Reviews',         icon: Star },
-  // { href: '/admin/coupons',    label: 'Coupons',         icon: Ticket },
-  // { href: '/admin/reports',    label: 'Sales Reports',   icon: FileBarChart },
-  // { href: '/admin/cofounder',  label: 'AI Cofounder',    icon: Sparkles },
-  { href: '/admin/settings',   label: 'Settings',        icon: SettingsIcon },
+  { href: '/admin',            label: 'Dashboard',      icon: LayoutDashboard },
+  { href: '/admin/products',   label: 'Products',       icon: Package },
+  { href: '/admin/categories', label: 'Categories',     icon: ListTree },
+  { href: '/admin/orders',     label: 'Orders',         icon: ShoppingCart },
+  { href: '/admin/courier',    label: 'Courier Report', icon: Truck },
+  { href: '/admin/inventory',  label: 'Inventory',      icon: Boxes },
+  { href: '/admin/banners',    label: 'Banners',        icon: ImageIcon },
+  { href: '/admin/settings',   label: 'Settings',       icon: SettingsIcon },
 ];
 
 export default function AdminShell({ admin, children }) {
@@ -72,10 +63,7 @@ export default function AdminShell({ admin, children }) {
         className={`fixed lg:static z-50 inset-y-0 left-0 w-64 transform transition-transform lg:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
-        style={{
-          background: CARD,
-          borderRight: `1px solid ${LINE}`,
-        }}
+        style={{ background: CARD, borderRight: `1px solid ${LINE}` }}
       >
         {/* Sidebar header */}
         <div
@@ -86,10 +74,7 @@ export default function AdminShell({ admin, children }) {
             <span className="font-medium text-base" style={{ color: MAROON, fontFamily: FONT_SERIF }}>
               Mithraa Enterprises
             </span>
-            <span
-              className="text-[10px] tracking-widest uppercase mt-0.5"
-              style={{ color: INK_SOFT }}
-            >
+            <span className="text-[10px] tracking-widest uppercase mt-0.5" style={{ color: INK_SOFT }}>
               Admin Panel
             </span>
           </div>
@@ -149,10 +134,7 @@ export default function AdminShell({ admin, children }) {
         {/* Mobile topbar */}
         <header
           className="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-3"
-          style={{
-            background: CARD,
-            borderBottom: `1px solid ${LINE}`,
-          }}
+          style={{ background: CARD, borderBottom: `1px solid ${LINE}` }}
         >
           <button onClick={() => setOpen(true)} style={{ color: INK }} aria-label="Open menu">
             <Menu size={22} />

@@ -14,8 +14,6 @@ const AddonSelectionSchema = new mongoose.Schema(
 );
 
 // Snapshot of an admin-defined option pick (e.g. Sleeve Type: Full Sleeve).
-// FIX: this was missing from the schema, so Mongoose silently dropped
-// `customSelections` and orders were saved without the customer's choices.
 const CustomSelectionSchema = new mongoose.Schema(
   {
     group: { type: String, default: '' },
@@ -34,7 +32,6 @@ const PackDetailsSchema = new mongoose.Schema(
       {
         _id: false,
         name: { type: String },
-        // FIX: size was missing, so the per-color size was dropped on save.
         size: { type: String, default: '' },
         qty: { type: Number }
       }
@@ -64,7 +61,6 @@ const OrderItemSchema = new mongoose.Schema(
     // Only set for color-pack combo lines
     packDetails: { type: PackDetailsSchema, default: null },
     price: Number, // unit price INCLUDING pant/shawl add-ons and option extras
-    // FIX: priceSource was missing, so it was dropped on save.
     priceSource: { type: String, enum: ['regular', 'discount'], default: 'regular' },
     qty: Number
   },
@@ -108,7 +104,12 @@ const OrderSchema = new mongoose.Schema(
     courier: {
       partner: { type: String, default: '' },
       trackingId: { type: String, default: '' },
-      awbNumber: { type: String, default: '' }
+      awbNumber: { type: String, default: '' },
+      by: { type: String, default: '' },        // courier login email
+      charge: { type: Number, default: 0 },     // price to pay the courier
+      paid: { type: Boolean, default: false },  // has the courier been paid?
+      shippedAt: { type: Date, default: null },
+      paidAt: { type: Date, default: null }
     },
     notes: { type: String, default: '' }
   },
