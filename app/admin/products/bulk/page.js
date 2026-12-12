@@ -7,7 +7,7 @@ import { X, UploadCloud, Loader2, Plus, Upload } from 'lucide-react';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import OptionGroupsEditor from '@/components/OptionGroupsEditor';
 // NOTE: add `export` to AddonOptionsEditor in ProductForm.jsx so it can be reused here.
-import { AddonOptionsEditor } from '@/components/ProductForm';
+import { AddonOptionsEditor } from '@/components/admin/ProductForm';
 import { uploadFile } from '@/lib/uploadFile';
 import { NO_SIZE } from '@/lib/noSize';
 
