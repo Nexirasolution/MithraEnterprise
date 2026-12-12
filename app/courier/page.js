@@ -59,7 +59,7 @@ export default function CourierPage() {
       setSel(null);
       load();
     } catch {
-      setError('No connection. Please try again.');
+      setError('No connection. Please try again');
     } finally {
       setBusy(false);
     }
