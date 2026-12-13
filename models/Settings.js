@@ -57,6 +57,12 @@ const SettingsSchema = new mongoose.Schema(
     // YouTube live links shown on the homepage.
     liveStreams: { type: LiveStreamsSchema, default: () => ({}) },
 
+    // Scrolling text strip at the top of the website.
+    marquee: {
+      enabled: { type: Boolean, default: true },
+      messages: { type: [String], default: [] }
+    },
+
     seoTitle: { type: String },
     seoDescription: { type: String }
   },

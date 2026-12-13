@@ -184,18 +184,18 @@ export default async function CategoryPage({ params, searchParams }) {
           )}
         </div>
 
-        {/* Subcategory nav: only shown on a main category that has children */}
+        {/* Subcategory nav: wraps onto new rows, no horizontal scroll */}
         {subcategories.length > 0 && (
-          <div className="flex gap-3 overflow-x-auto pb-2 mb-6 -mx-1 px-1">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-x-3 gap-y-5 mb-6">
             {subcategories.map((sub) => (
               <Link
                 key={sub._id}
                 href={`/category/${sub.slug}`}
                 prefetch={false}
-                className="flex-shrink-0 w-28 flex flex-col items-center gap-2 group"
+                className="min-w-0 flex flex-col items-center gap-2 group"
               >
                 <div
-                  className="w-24 h-24 rounded-full overflow-hidden"
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden"
                   style={{ background: BLUSH, border: `1.5px solid ${GOLD}` }}
                 >
                   {sub.image && (
@@ -210,7 +210,7 @@ export default async function CategoryPage({ params, searchParams }) {
                   )}
                 </div>
                 <span
-                  className="text-xs font-medium text-center leading-tight transition-colors group-hover:text-[#C77A91]"
+                  className="text-xs font-medium text-center leading-tight break-words max-w-full transition-colors group-hover:text-[#C77A91]"
                   style={{ color: INK }}
                 >
                   {sub.name}

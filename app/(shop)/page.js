@@ -242,7 +242,7 @@ export default async function HomePage() {
       <BannerCarousel banners={banners} />
 
       {/* 2. Promise strip */}
-      <section style={{ background: CARD, borderBottom: `1px solid ${ROSE_GOLD}33` }}>
+      {/* <section style={{ background: CARD, borderBottom: `1px solid ${ROSE_GOLD}33` }}>
         <div className="max-w-6xl mx-auto px-4 py-7 grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-4">
           {PROMISES.map((p, i) => {
             const Icon = p.icon;
@@ -262,10 +262,10 @@ export default async function HomePage() {
             );
           })}
         </div>
-      </section>
+      </section> */}
 
       {/* 3. YouTube live (hidden if no links set) */}
-      <LiveSection streams={liveStreams} />
+      {/* <LiveSection streams={liveStreams} /> */}
 
       {/* 4. Shop by Category */}
       {categories?.length > 0 && (
@@ -345,7 +345,7 @@ export default async function HomePage() {
             <SectionHeading
               eyebrow="Just Landed"
               title="New Arrivals"
-              subtitle="Fresh styles, straight from Tirupur to your wardrobe."
+              subtitle="Fresh styles, straight from Tiruchendur to your wardrobe."
             />
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-8">

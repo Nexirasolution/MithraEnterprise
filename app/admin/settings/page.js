@@ -23,6 +23,10 @@ export default function AdminSettingsPage() {
         setForm({
           ...d.settings,
           stateShipping: d.settings.stateShipping || [],
+          marquee: {
+            enabled: d.settings.marquee?.enabled !== false,
+            messages: d.settings.marquee?.messages || []
+          },
           liveStreams: {
             yesterday: { title: '', url: '', ...d.settings.liveStreams?.yesterday },
             today: { title: '', url: '', ...d.settings.liveStreams?.today },
@@ -87,6 +91,10 @@ export default function AdminSettingsPage() {
     }));
   }
 
+  function updateMarquee(patch) {
+    setForm((f) => ({ ...f, marquee: { ...f.marquee, ...patch } }));
+  }
+
   // Empty input = null = "use the global value"
   const numOrNull = (v) => (v === '' ? null : Number(v));
 
@@ -113,6 +121,55 @@ export default function AdminSettingsPage() {
         <div>
           <label className="text-sm font-medium">Address</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.address || ''} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+        </div>
+
+        {/* ───────── Top scrolling text ───────── */}
+        <div className="pt-4 border-t space-y-2">
+          <h2 className="font-semibold text-sm">Top scrolling text</h2>
+          <p className="text-xs text-brand-ink/50">
+            Only the text you add here scrolls at the top of the website.
+          </p>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.marquee.enabled}
+              onChange={(e) => updateMarquee({ enabled: e.target.checked })}
+            />
+            Show on website
+          </label>
+
+          {form.marquee.messages.map((msg, idx) => (
+            <div key={idx} className="flex gap-2">
+              <input
+                className="flex-1 border rounded-lg px-3 py-2 text-sm"
+                maxLength={200}
+                placeholder="e.g. Free shipping on orders above ₹999"
+                value={msg}
+                onChange={(e) =>
+                  updateMarquee({
+                    messages: form.marquee.messages.map((m, i) => (i === idx ? e.target.value : m))
+                  })
+                }
+              />
+              <button
+                type="button"
+                title="Remove text"
+                className="text-brand-magenta"
+                onClick={() => updateMarquee({ messages: form.marquee.messages.filter((_, i) => i !== idx) })}
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+
+          <button
+            type="button"
+            className="btn-primary text-sm flex items-center gap-1 disabled:opacity-50"
+            disabled={form.marquee.messages.length >= 20}
+            onClick={() => updateMarquee({ messages: [...form.marquee.messages, ''] })}
+          >
+            <Plus size={14} /> Add text
+          </button>
         </div>
 
         {/* ───────── YouTube live ───────── */}

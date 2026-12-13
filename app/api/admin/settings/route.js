@@ -46,6 +46,15 @@ function sanitizeLiveStreams(ls) {
   return out;
 }
 
+// Cleans the scrolling text: trims, drops blanks, caps length and count.
+function sanitizeMarquee(m) {
+  const list = Array.isArray(m?.messages) ? m.messages : [];
+  return {
+    enabled: m?.enabled !== false,
+    messages: list.map((s) => String(s || '').trim().slice(0, 200)).filter(Boolean).slice(0, 20)
+  };
+}
+
 export async function GET() {
   await dbConnect();
   let settings = await Settings.findOne({ key: 'global' });
@@ -58,6 +67,7 @@ export const PUT = requireAdmin(async (req) => {
   const body = await req.json();
   if ('stateShipping' in body) body.stateShipping = sanitizeStateShipping(body.stateShipping);
   if ('liveStreams' in body) body.liveStreams = sanitizeLiveStreams(body.liveStreams);
+  if ('marquee' in body) body.marquee = sanitizeMarquee(body.marquee);
   const settings = await Settings.findOneAndUpdate({ key: 'global' }, body, { new: true, upsert: true });
   revalidatePath('/'); // homepage uses ISR (600s), so refresh it right away
   return NextResponse.json({ settings });
