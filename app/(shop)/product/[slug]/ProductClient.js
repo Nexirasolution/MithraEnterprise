@@ -83,6 +83,10 @@ export default function ProductClient({ data }) {
   // Read from the URL in the browser so the product page itself stays cacheable.
   const [fromDiscount, setFromDiscount] = useState(false);
 
+  // Customers only see colours that have stock (all of them if the whole product is sold out)
+  const inStockVariants = (product.variants || []).filter((v) => getVariantTotalStock(v) > 0);
+  const visibleVariants = inStockVariants.length ? inStockVariants : product.variants;
+
   // Same id the product cards use, so the heart state matches everywhere
   const wished = isWishlisted(product._id);
 
@@ -92,7 +96,10 @@ export default function ProductClient({ data }) {
     setFromDiscount(params.get('src') === 'discount');
 
     // Open the variant whose card was clicked (?variant=<id>)
-    const picked = product.variants?.find((v) => String(v._id) === params.get('variant'));
+    // A link to a sold-out variant is ignored: the in-stock default stays
+    const picked = product.variants?.find(
+      (v) => String(v._id) === params.get('variant') && getVariantTotalStock(v) > 0
+    );
     if (picked) {
       setActiveVariant(picked);
       setActiveImage(0);
@@ -534,7 +541,7 @@ export default function ProductClient({ data }) {
             <div className="mt-4 pt-4 sm:mt-8 sm:pt-8" style={{ borderTop: `1px solid ${LINE}` }}>
               {/* Inside ColorSizeSelector: pantOptions = "Gift Packaging", shawlOptions = "Extra Accessory" */}
               <ColorSizeSelector
-                variants={product.variants}
+                variants={visibleVariants}
                 activeVariant={activeVariant}
                 onColorChange={handleColorChange}
                 activeSize={activeSize}

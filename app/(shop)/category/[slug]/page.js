@@ -8,7 +8,7 @@ import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
 import { toCardProduct } from '@/lib/cardProduct';
-import { toVariantCards } from '@/lib/variantCards';
+import { toVariantCards, inStockQuery } from '@/lib/variantCards';
 
 // Theme: rose pink / champagne gold / maroon (keep in sync with the homepage)
 const ROSE = '#D96B91';        // Rose Pink: primary (links, current page, icon)
@@ -74,6 +74,7 @@ const getCategoryPageData = unstable_cache(
       isActive: true,
       category: { $in: categoryIds },
       ...(FLAG_QUERY[flag] || {}),
+      ...inStockQuery(),
     };
 
     const [products, total] = await Promise.all([
@@ -104,7 +105,7 @@ const getCategoryPageData = unstable_cache(
       total,
     };
   },
-  ['category-page', 'variant-cards'], // new key, so old cached cards are not reused
+  ['category-page', 'in-stock'], // new key, so old cached cards are not reused
   { revalidate: 600, tags: ['products', 'categories'] }
 );
 
