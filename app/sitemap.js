@@ -5,7 +5,7 @@ import Category from '@/models/Category';
 // Regenerate at most once per hour (ISR) so bots hitting /sitemap.xml don't trigger a DB query each time
 export const revalidate = 3600;
 
-const FALLBACK_SITE_URL = 'https://www.purplequeen.in';
+const FALLBACK_SITE_URL = 'https://www.mithraashopping.com';
 
 export default async function sitemap() {
   // Strip trailing slash so we never emit "//" in URLs

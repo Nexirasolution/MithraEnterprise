@@ -22,11 +22,11 @@ const body = Poppins({
   display: 'swap',
 });
 
-const SITE_NAME = 'Purple Queen';
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.purplequeen.in').replace(/\/+$/, '');
-const DEFAULT_TITLE = 'Purple Queen | Women Kurtis, Nighties & Innerwear Online';
+const SITE_NAME = 'Mithra Enterprise';
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mithraashopping.com').replace(/\/+$/, '');
+const DEFAULT_TITLE = 'Mithra Enterprise | Shop gifts, return gifts, handmade crafts, craft supplies and home decor from Mithraa Enterprises, East Street, Veeramanickam, Tiruchendur, Tuticorin.';
 const DEFAULT_DESCRIPTION =
-  'Shop women’s kurtis, nighties, innerwear and trending ethnic wear online at Purple Queen. Quality fabrics, latest designs, easy returns and fast delivery across India.';
+  'Shop gifts, return gifts, handmade crafts, craft supplies and home decor from Mithraa Enterprises, East Street, Veeramanickam, Tiruchendur, Tuticorin.';
 
 // Cached for 1 hour. Call revalidateTag('settings') after saving settings in admin.
 const getSeoSettings = unstable_cache(
@@ -66,12 +66,12 @@ export async function generateMetadata() {
     keywords: [
       'women kurtis online',
       'kurtis for women',
-      'nighties online',
-      'night dress for women',
-      'innerwear online',
-      'ethnic wear for women',
-      'Purple Queen',
-      'women fashion India',
+      'sling bags',
+      'stationary',
+      'christmas gifts',
+      'return gifts',
+      'Mithraa Enterprise',
+      'handbags',
     ],
     // NOTE: do NOT set `alternates.canonical` here. A layout-level canonical
     // would point every page at the homepage. Set it per page in each
