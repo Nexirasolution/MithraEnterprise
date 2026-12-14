@@ -1,17 +1,18 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart, cartKey, formatSelections } from '@/components/CartContext';
 import { formatINR } from '@/lib/utils';
-import { Trash2, ShoppingBag } from 'lucide-react';
+import { Trash2, ShoppingBag, Weight } from 'lucide-react';
 
 // Theme: rose pink / champagne gold / maroon (keep in sync with the homepage)
 const INK = '#4A211B';                     // Dark Brown: primary text
 const INK_SOFT = '#8A5F58';                // muted brown: secondary text
 const ROSE = '#D96B91';                    // Rose Pink: primary (icon, unit price)
 const MAROON = '#702D24';                  // Deep Maroon: headings, subtotal
-const BLUSH = '#F8DDE6';                   // Blush Pink: image placeholder
+const BLUSH = '#F8DDE6';                   // Blush Pink: image placeholder, weight bar
 const GOLD_LIGHT = '#F5E6A8';              // Light Gold: "Offer price" badge
 const PAPER = '#FDF2F5';                   // Soft Pink: page background
 const CARD = '#FFFFFF';                    // Pure White: cart list, qty stepper
@@ -22,7 +23,45 @@ const primaryBtn =
   'text-sm font-semibold text-white transition-colors bg-[#D96B91] hover:bg-[#C77A91]';
 
 export default function CartPage() {
-  const { items, updateQty, removeItem, subtotal } = useCart();
+  const { items, updateQty, removeItem, subtotal, totalPieces } = useCart();
+  const [totalWeight, setTotalWeight] = useState(null); // grams, from the server
+
+  // The server looks up product / combo weights in the database
+  // (same request the checkout page uses for shipping).
+  useEffect(() => {
+    setTotalWeight(null);
+    if (items.length === 0) return;
+
+    let cancelled = false; // ignore replies for an older cart
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subtotal,
+            totalQty: totalPieces,
+            state: '',
+            items: items.map((i) => ({
+              productId: i.productId,
+              comboId: i.comboId,
+              isCombo: i.isCombo || false,
+              qty: i.qty,
+              packDetails: i.packDetails,
+            })),
+          }),
+        });
+        const data = await res.json();
+        if (!cancelled && res.ok && data.totalWeight > 0) {
+          setTotalWeight(data.totalWeight);
+        }
+      } catch {
+        // Weight is only for information, so the cart still works without it.
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [items, subtotal, totalPieces]);
 
   if (items.length === 0) {
     return (
@@ -134,6 +173,17 @@ export default function CartPage() {
             );
           })}
         </div>
+
+        {/* Total weight */}
+        {totalWeight !== null && (
+          <div
+            className="flex items-center gap-2.5 mt-3 px-4 py-2.5 text-sm font-semibold"
+            style={{ background: BLUSH, color: INK, borderRadius: '4px' }}
+          >
+            <Weight size={18} strokeWidth={1.75} />
+            Weight: {Math.round(totalWeight)} gm
+          </div>
+        )}
 
         {/* Subtotal */}
         <div className="flex items-center justify-between pt-6 mt-2">

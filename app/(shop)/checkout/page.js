@@ -15,8 +15,8 @@ const ROSE = '#D96B91';                    // Rose Pink: primary (Place Order, d
 const ROSE_DISABLED = '#EDB3C7';           // faded rose for the disabled Place Order button
 const MAROON = '#702D24';                  // Deep Maroon: headings, total, Apply button
 const MAROON_DISABLED = '#C2A29D';         // faded maroon for the disabled Apply button
-const GOLD = '#D4AF37';                    // Champagne Gold: free-shipping banner edge
-const GOLD_LIGHT = '#F5E6A8';              // Light Gold: free-shipping banner
+const GOLD = '#D4AF37';                    // Champagne Gold: notice banner edge
+const GOLD_LIGHT = '#F5E6A8';              // Light Gold: notice banner
 const PAPER = '#FDF2F5';                   // Soft Pink: page background
 const CARD = '#FFFFFF';                    // Pure White: inputs, summary card
 const LINE = 'rgba(183, 110, 121, 0.35)';  // Rose Gold at 35%: borders / dividers
@@ -90,7 +90,6 @@ export default function CheckoutPage() {
   const [checkingStock, setCheckingStock] = useState(false);
 
   const [shipping, setShipping] = useState(null);
-  const [freeShippingAbove, setFreeShippingAbove] = useState(null);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [deliverable, setDeliverable] = useState(true);
 
@@ -130,7 +129,6 @@ export default function CheckoutPage() {
       const data = await res.json();
       if (res.ok) {
         setShipping(data.shippingCost);
-        setFreeShippingAbove(data.freeShippingAbove);
         setDeliverable(data.deliverable !== false);
       } else {
         toast.error(data.error || 'Could not calculate shipping');
@@ -402,16 +400,6 @@ export default function CheckoutPage() {
   const placeOrderDisabled =
     submitting || shippingLoading || checkingStock || applyingCoupon || shipping === null || !deliverable;
 
-  // Only show the "add ₹X more for free shipping" banner when a free-shipping
-  // threshold applies (> 0, already resolved for the chosen state) and the
-  // customer hasn't reached it.
-  const amountToFreeShipping =
-    freeShippingAbove !== null && freeShippingAbove > 0
-      ? freeShippingAbove - discountedSubtotal
-      : 0;
-  const showFreeShippingBanner =
-    deliverable && shipping !== null && shipping > 0 && amountToFreeShipping > 0;
-
   const applyDisabled = applyingCoupon || !coupon.trim();
 
   return (
@@ -423,15 +411,18 @@ export default function CheckoutPage() {
           Checkout
         </h1>
 
-        {showFreeShippingBanner && (
-          <div
-            className="text-xs py-2.5 px-4 mb-6"
-            style={{ background: GOLD_LIGHT, color: INK, borderLeft: `3px solid ${GOLD}`, borderRadius: '3px' }}
-          >
-            Add <strong style={{ color: MAROON }}>{formatINR(amountToFreeShipping)}</strong> more to get{' '}
-            <strong style={{ color: MAROON }}>free shipping</strong>
-          </div>
-        )}
+        {/* Parcel opening video notice: always shown above the form */}
+        <div
+          className="text-xs sm:text-sm py-3 px-4 mb-6 leading-relaxed"
+          style={{ background: GOLD_LIGHT, color: INK, borderLeft: `3px solid ${GOLD}`, borderRadius: '3px' }}
+        >
+          <p className="font-semibold" style={{ color: MAROON }}>
+            📹 360° PARCEL OPENING VIDEO IS MANDATORY FOR ANY COMPLAINT.
+          </p>
+          <p className="mt-1">
+            Without a proper uncut opening video, NO complaints will be accepted.
+          </p>
+        </div>
 
         {!deliverable && form.state && (
           <div
@@ -525,7 +516,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* Coupon: user types the code, then applies it */}
-              <div className="mt-4">
+              {/* <div className="mt-4">
                 <div className="flex gap-2">
                   <input
                     placeholder="Coupon code"
@@ -568,7 +559,7 @@ export default function CheckoutPage() {
                     {appliedCoupon} applied. You saved {formatINR(discount)}
                   </p>
                 )}
-              </div>
+              </div> */}
 
               <div style={{ height: '1px', background: LINE }} className="my-4" />
 

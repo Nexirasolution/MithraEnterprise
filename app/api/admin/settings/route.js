@@ -13,6 +13,13 @@ import { getYouTubeId } from '@/lib/youtube';
 const numOrNull = (v) =>
   v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v);
 
+// Price chart: list of ₹ amounts, one per kg. An incomplete chart is not saved.
+function sanitizeSlabs(list) {
+  if (!Array.isArray(list)) return [];
+  const nums = list.map(numOrNull);
+  return nums.every((n) => n !== null && n >= 0) ? nums : [];
+}
+
 // Cleans the state rules coming from the admin form: trims names, drops
 // blanks, de-duplicates (last one wins), converts empty inputs to null.
 function sanitizeStateShipping(list) {
@@ -24,6 +31,8 @@ function sanitizeStateShipping(list) {
     map.set(state.toLowerCase(), {
       state,
       enabled: r.enabled !== false,
+      weightSlabs: sanitizeSlabs(r.weightSlabs),
+      extraPerKg: numOrNull(r.extraPerKg),
       pricePerKg: numOrNull(r.pricePerKg),
       defaultShippingCharge: numOrNull(r.defaultShippingCharge),
       freeShippingAbove: numOrNull(r.freeShippingAbove)
@@ -65,6 +74,8 @@ export async function GET() {
 export const PUT = requireAdmin(async (req) => {
   await dbConnect();
   const body = await req.json();
+  if ('weightSlabs' in body) body.weightSlabs = sanitizeSlabs(body.weightSlabs);
+  if ('extraPerKg' in body) body.extraPerKg = Math.max(0, Number(body.extraPerKg) || 0);
   if ('stateShipping' in body) body.stateShipping = sanitizeStateShipping(body.stateShipping);
   if ('liveStreams' in body) body.liveStreams = sanitizeLiveStreams(body.liveStreams);
   if ('marquee' in body) body.marquee = sanitizeMarquee(body.marquee);
@@ -73,13 +84,15 @@ export const PUT = requireAdmin(async (req) => {
   return NextResponse.json({ settings });
 });
 
-// POST /api/admin/settings — used by checkout to calculate shipping.
+// POST /api/admin/settings — used by checkout to calculate shipping,
+// and by the cart page to show the cart weight.
 // Body: { subtotal, totalQty, state, items }
 //   subtotal — cart subtotal in ₹ (after discount), for the free-shipping threshold.
 //   totalQty — total physical pieces in the cart (used only when `items` is not sent).
 //   state    — customer's delivery state: state-wise rates / blocking / per-product free shipping.
 //   items    — cart lines; weight is computed server-side from product/combo weights.
-//              Products with free shipping (for this state) are left out of the weight.
+//              Products with free shipping (for this state) are left out of the billable weight.
+// Response: the shipping result plus `totalWeight` (grams, full cart, for display only).
 export async function POST(req) {
   try {
     const { subtotal, totalQty, state, items } = await req.json();
@@ -91,25 +104,27 @@ export async function POST(req) {
     }
 
     let totalWeightGrams = 0;
+    let cartWeightGrams = 0;
     let shippablePieces = Number(totalQty) || 0;
     let allItemsFree = false;
 
     if (Array.isArray(items) && items.length) {
       const result = await computeCartWeight(items, Number(settings.weightPerPiece) || 0, state);
       totalWeightGrams = result.totalGrams;
+      cartWeightGrams = result.cartGrams;
       shippablePieces = result.totalPieces; // paid pieces only
       allItemsFree = result.allFree;
     }
 
-    return NextResponse.json(
-      calculateShipping(settings, {
-        subtotal,
-        totalQty: shippablePieces,
-        totalWeightGrams,
-        state,
-        allItemsFree
-      })
-    );
+    const shippingResult = calculateShipping(settings, {
+      subtotal,
+      totalQty: shippablePieces,
+      totalWeightGrams,
+      state,
+      allItemsFree
+    });
+
+    return NextResponse.json({ ...shippingResult, totalWeight: cartWeightGrams });
   } catch (err) {
     console.error('Shipping calculate error:', err);
     return NextResponse.json({ error: 'Could not calculate shipping' }, { status: 500 });

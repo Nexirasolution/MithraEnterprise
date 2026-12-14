@@ -1,12 +1,15 @@
+// models/Settings.js  (FULL FILE)
 import mongoose from 'mongoose';
 
-// Per-state shipping override. A field left null means "use the global value".
+// Per-state shipping override. A null / empty field means "use the global value".
 const StateShippingSchema = new mongoose.Schema(
   {
     state: { type: String, required: true },
     enabled: { type: Boolean, default: true }, // false = we don't deliver here
-    pricePerKg: { type: Number, default: null },
-    defaultShippingCharge: { type: Number, default: null },
+    weightSlabs: { type: [Number], default: [] }, // own price chart; empty = "other states" chart
+    extraPerKg: { type: Number, default: null }, // ₹ per extra kg above the chart
+    pricePerKg: { type: Number, default: null }, // legacy
+    defaultShippingCharge: { type: Number, default: null }, // legacy
     freeShippingAbove: { type: Number, default: null }
   },
   { _id: false }
@@ -40,12 +43,13 @@ const SettingsSchema = new mongoose.Schema(
     address: { type: String },
 
     // Weight-based shipping. See lib/shipping.js, the only place this is calculated.
-    // `shippingFee` is legacy and no longer read by the shipping calculator.
-    shippingFee: { type: Number, default: 0 },
-    weightPerPiece: { type: Number, default: 0 }, // grams, per single piece
-    pricePerKg: { type: Number, default: 0 }, // ₹ per kg (rounded up)
+    weightSlabs: { type: [Number], default: [] }, // "other states" chart: [0–1kg, 1–2kg, ...]
+    extraPerKg: { type: Number, default: 0 }, // ₹ per extra kg above the chart
+    weightPerPiece: { type: Number, default: 0 }, // grams, used when a product has no weight
 
-    // Flat fallback when weight-based shipping can't be computed.
+    // Legacy fields, only used while no price chart has been saved.
+    shippingFee: { type: Number, default: 0 },
+    pricePerKg: { type: Number, default: 0 },
     defaultShippingCharge: { type: Number, default: 0 },
 
     // Subtotal (₹) at or above which shipping is free. 0 = disabled.

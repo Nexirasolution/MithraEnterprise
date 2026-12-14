@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { Trash2, Plus } from 'lucide-react';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import { getYouTubeId } from '@/lib/youtube';
+import { calculateShipping } from '@/lib/shipping';
 
 const LIVE_DAYS = [
   ['yesterday', 'Yesterday (replay)'],
@@ -12,28 +13,147 @@ const LIVE_DAYS = [
   ['tomorrow', 'Tomorrow (upcoming)']
 ];
 
+// Starting price charts (₹ for 0–1 kg, 1–2 kg, ... 9–10 kg)
+const OTHER_RATES = [80, 150, 190, 230, 260, 300, 340, 370, 410, 440];
+const TAMIL_NADU_RATES = [60, 90, 120, 160, 200, 230, 260, 300, 330, 370];
+const EXTRA_PER_KG = 40;
+
+const TAMIL_NADU =
+  INDIAN_STATES.find((s) => s.replace(/\s/g, '').toLowerCase() === 'tamilnadu') || 'Tamil Nadu';
+
+const inputClass = 'w-full border rounded-lg px-3 py-2 text-sm mt-1';
+
+// Empty input = null
+const numOrNull = (v) => (v === '' ? null : Number(v));
+
+const isIncomplete = (slabs) => slabs.some((v) => v === null || v === undefined || v < 0);
+
+// If no chart has been saved yet, fill in the starting rates.
+function withStartingRates(s) {
+  const stateShipping = s.stateShipping || [];
+  if (s.weightSlabs?.length) return { ...s, stateShipping, prefilled: false };
+
+  const hasTamilNadu = stateShipping.some((r) => r.state === TAMIL_NADU);
+  const rules = hasTamilNadu
+    ? stateShipping
+    : [{ state: TAMIL_NADU, enabled: true, freeShippingAbove: null }, ...stateShipping];
+
+  return {
+    ...s,
+    weightSlabs: OTHER_RATES,
+    extraPerKg: EXTRA_PER_KG,
+    stateShipping: rules.map((r) =>
+      r.state === TAMIL_NADU && !r.weightSlabs?.length
+        ? { ...r, weightSlabs: TAMIL_NADU_RATES, extraPerKg: EXTRA_PER_KG }
+        : r
+    ),
+    prefilled: true
+  };
+}
+
+function Section({ title, hint, children }) {
+  return (
+    <section className="card-soft p-4 sm:p-5 space-y-3">
+      <div>
+        <h2 className="font-semibold text-base">{title}</h2>
+        {hint && <p className="text-xs text-brand-ink/50 mt-0.5">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint && <span className="block text-xs text-brand-ink/50 mt-1">{hint}</span>}
+    </label>
+  );
+}
+
+// Weight price chart editor
+function RateChart({ slabs, extraPerKg, onSlabs, onExtra }) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+        {slabs.map((price, i) => (
+          <label key={i} className="flex items-center justify-between gap-3 text-sm">
+            <span className="whitespace-nowrap">{i} to {i + 1} kg</span>
+            <span className="flex items-center gap-1">
+              ₹
+              <input
+                type="number"
+                min="0"
+                inputMode="numeric"
+                className="w-24 border rounded-lg px-2 py-1.5 text-sm"
+                value={price ?? ''}
+                onChange={(e) => onSlabs(slabs.map((p, j) => (j === i ? numOrNull(e.target.value) : p)))}
+              />
+            </span>
+          </label>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-4 text-sm">
+        <button
+          type="button"
+          className="text-brand-magenta font-medium flex items-center gap-1"
+          onClick={() => onSlabs([...slabs, null])}
+        >
+          <Plus size={14} /> Add {slabs.length} to {slabs.length + 1} kg
+        </button>
+        {slabs.length > 1 && (
+          <button type="button" className="text-brand-ink/60" onClick={() => onSlabs(slabs.slice(0, -1))}>
+            Remove last row
+          </button>
+        )}
+      </div>
+
+      <label className="flex flex-wrap items-center gap-2 text-sm border-t pt-3">
+        Above {slabs.length} kg, add ₹
+        <input
+          type="number"
+          min="0"
+          inputMode="numeric"
+          className="w-20 border rounded-lg px-2 py-1.5 text-sm"
+          value={extraPerKg ?? ''}
+          onChange={(e) => onExtra(numOrNull(e.target.value))}
+        />
+        for each extra kg
+      </label>
+    </div>
+  );
+}
+
 export default function AdminSettingsPage() {
   const [form, setForm] = useState(null);
   const [stateToAdd, setStateToAdd] = useState('');
+  const [testState, setTestState] = useState(TAMIL_NADU);
+  const [testKg, setTestKg] = useState('2.5');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetch('/api/admin/settings')
       .then((r) => r.json())
       .then((d) =>
-        setForm({
-          ...d.settings,
-          stateShipping: d.settings.stateShipping || [],
-          marquee: {
-            enabled: d.settings.marquee?.enabled !== false,
-            messages: d.settings.marquee?.messages || []
-          },
-          liveStreams: {
-            yesterday: { title: '', url: '', ...d.settings.liveStreams?.yesterday },
-            today: { title: '', url: '', ...d.settings.liveStreams?.today },
-            tomorrow: { title: '', url: '', ...d.settings.liveStreams?.tomorrow }
-          }
-        })
-      );
+        setForm(
+          withStartingRates({
+            ...d.settings,
+            marquee: {
+              enabled: d.settings.marquee?.enabled !== false,
+              messages: d.settings.marquee?.messages || []
+            },
+            liveStreams: {
+              yesterday: { title: '', url: '', ...d.settings.liveStreams?.yesterday },
+              today: { title: '', url: '', ...d.settings.liveStreams?.today },
+              tomorrow: { title: '', url: '', ...d.settings.liveStreams?.tomorrow }
+            }
+          })
+        )
+      )
+      .catch(() => toast.error('Could not load settings. Please refresh the page.'));
   }, []);
 
   async function submit(e) {
@@ -48,26 +168,51 @@ export default function AdminSettingsPage() {
       return;
     }
 
-    const res = await fetch('/api/admin/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form)
-    });
-    if (res.ok) toast.success('Settings saved');
-    else toast.error('Could not save settings');
+    if (isIncomplete(form.weightSlabs)) {
+      toast.error('Fill every price in the "All other states" chart');
+      return;
+    }
+    const badRule = form.stateShipping.find((r) => r.enabled !== false && isIncomplete(r.weightSlabs || []));
+    if (badRule) {
+      toast.error(`Fill every price in the ${badRule.state} chart`);
+      return;
+    }
+
+    const { prefilled, ...body } = form;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error();
+      setForm((f) => ({ ...f, prefilled: false }));
+      toast.success('Settings saved');
+    } catch {
+      toast.error('Could not save settings');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function set(patch) {
+    setForm((f) => ({ ...f, ...patch }));
   }
 
   function addStateRule() {
     if (!stateToAdd) return;
-    if (form.stateShipping.some((r) => r.state === stateToAdd)) {
-      toast.error(`${stateToAdd} already has a rule`);
-      return;
-    }
     setForm((f) => ({
       ...f,
       stateShipping: [
         ...f.stateShipping,
-        { state: stateToAdd, enabled: true, pricePerKg: null, defaultShippingCharge: null, freeShippingAbove: null }
+        {
+          state: stateToAdd,
+          enabled: true,
+          weightSlabs: [...f.weightSlabs],
+          extraPerKg: f.extraPerKg,
+          freeShippingAbove: null
+        }
       ]
     }));
     setStateToAdd('');
@@ -95,40 +240,39 @@ export default function AdminSettingsPage() {
     setForm((f) => ({ ...f, marquee: { ...f.marquee, ...patch } }));
   }
 
-  // Empty input = null = "use the global value"
-  const numOrNull = (v) => (v === '' ? null : Number(v));
-
   if (!form) return <p className="text-brand-ink/50">Loading...</p>;
 
   const availableStates = INDIAN_STATES.filter((s) => !form.stateShipping.some((r) => r.state === s));
 
+  // Price preview uses the same calculation as checkout.
+  const test = calculateShipping(form, {
+    subtotal: 0,
+    totalQty: 1,
+    totalWeightGrams: Math.round((Number(testKg) || 0) * 1000),
+    state: testState
+  });
+
   return (
     <div className="max-w-3xl">
       <h1 className="font-display text-2xl font-bold text-brand-magenta mb-5">Store Settings</h1>
-      <form onSubmit={submit} className="card-soft p-5 space-y-3">
-        <div>
-          <label className="text-sm font-medium">Store Name</label>
-          <input className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.storeName || ''} onChange={(e) => setForm({ ...form, storeName: e.target.value })} />
-        </div>
-        <div>
-          <label className="text-sm font-medium">WhatsApp Number (with country code)</label>
-          <input className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.whatsapp || ''} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Instagram Handle</label>
-          <input className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.instagram || ''} onChange={(e) => setForm({ ...form, instagram: e.target.value })} />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Address</label>
-          <input className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.address || ''} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-        </div>
 
-        {/* ───────── Top scrolling text ───────── */}
-        <div className="pt-4 border-t space-y-2">
-          <h2 className="font-semibold text-sm">Top scrolling text</h2>
-          <p className="text-xs text-brand-ink/50">
-            Only the text you add here scrolls at the top of the website.
-          </p>
+      <form onSubmit={submit} className="space-y-5">
+        <Section title="Store details">
+          <Field label="Store Name">
+            <input className={inputClass} value={form.storeName || ''} onChange={(e) => set({ storeName: e.target.value })} />
+          </Field>
+          <Field label="WhatsApp Number (with country code)">
+            <input className={inputClass} value={form.whatsapp || ''} onChange={(e) => set({ whatsapp: e.target.value })} />
+          </Field>
+          <Field label="Instagram Handle">
+            <input className={inputClass} value={form.instagram || ''} onChange={(e) => set({ instagram: e.target.value })} />
+          </Field>
+          <Field label="Address">
+            <input className={inputClass} value={form.address || ''} onChange={(e) => set({ address: e.target.value })} />
+          </Field>
+        </Section>
+
+        <Section title="Top scrolling text" hint="Only the text you add here scrolls at the top of the website.">
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -141,9 +285,9 @@ export default function AdminSettingsPage() {
           {form.marquee.messages.map((msg, idx) => (
             <div key={idx} className="flex gap-2">
               <input
-                className="flex-1 border rounded-lg px-3 py-2 text-sm"
+                className="flex-1 min-w-0 border rounded-lg px-3 py-2 text-sm"
                 maxLength={200}
-                placeholder="e.g. Free shipping on orders above ₹999"
+                placeholder="e.g. New arrivals every week"
                 value={msg}
                 onChange={(e) =>
                   updateMarquee({
@@ -154,7 +298,7 @@ export default function AdminSettingsPage() {
               <button
                 type="button"
                 title="Remove text"
-                className="text-brand-magenta"
+                className="text-brand-magenta p-2"
                 onClick={() => updateMarquee({ messages: form.marquee.messages.filter((_, i) => i !== idx) })}
               >
                 <Trash2 size={15} />
@@ -170,103 +314,116 @@ export default function AdminSettingsPage() {
           >
             <Plus size={14} /> Add text
           </button>
-        </div>
+        </Section>
 
         {/* ───────── YouTube live ───────── */}
-        {/* <div className="pt-4 border-t">
-          <h2 className="font-semibold text-sm">YouTube Live</h2>
-          <p className="text-xs text-brand-ink/50 mb-3">
-            Paste the YouTube live / video link for each day. Leave blank to hide that day on the website.
-          </p>
-          <div className="space-y-3">
-            {LIVE_DAYS.map(([day, label]) => {
-              const url = form.liveStreams[day].url;
-              const invalid = url.trim() && !getYouTubeId(url);
-              return (
-                <div key={day} className="border rounded-lg p-3">
-                  <label className="text-sm font-medium">{label}</label>
-                  <input
-                    className="w-full border rounded-lg px-3 py-2 text-sm mt-1"
-                    placeholder="Title (optional), e.g. Saree Collection Live – 8 PM"
-                    value={form.liveStreams[day].title}
-                    onChange={(e) => updateLive(day, { title: e.target.value })}
-                  />
-                  <input
-                    className={`w-full border rounded-lg px-3 py-2 text-sm mt-2 ${invalid ? 'border-red-400' : ''}`}
-                    placeholder="https://www.youtube.com/live/XXXXXXXXXXX"
-                    value={url}
-                    onChange={(e) => updateLive(day, { url: e.target.value })}
-                  />
-                  {invalid && <p className="text-xs text-red-500 mt-1">Not a valid YouTube link.</p>}
-                </div>
-              );
-            })}
-          </div>
-        </div> */}
+        {/* <Section title="YouTube Live" hint="Leave a link blank to hide that day on the website.">
+          {LIVE_DAYS.map(([day, label]) => {
+            const url = form.liveStreams[day].url;
+            const invalid = url.trim() && !getYouTubeId(url);
+            return (
+              <div key={day} className="border rounded-lg p-3">
+                <label className="text-sm font-medium">{label}</label>
+                <input
+                  className={inputClass}
+                  placeholder="Title (optional)"
+                  value={form.liveStreams[day].title}
+                  onChange={(e) => updateLive(day, { title: e.target.value })}
+                />
+                <input
+                  className={`${inputClass} ${invalid ? 'border-red-400' : ''}`}
+                  placeholder="https://www.youtube.com/live/XXXXXXXXXXX"
+                  value={url}
+                  onChange={(e) => updateLive(day, { url: e.target.value })}
+                />
+                {invalid && <p className="text-xs text-red-500 mt-1">Not a valid YouTube link.</p>}
+              </div>
+            );
+          })}
+        </Section> */}
 
-        {/* ───────── Global shipping ───────── */}
-        <div className="pt-4 border-t">
-          <h2 className="font-semibold text-sm">Default shipping (all states)</h2>
-          <p className="text-xs text-brand-ink/50">
-            Applies to every state that doesn&apos;t have its own rule below. Total weight = pieces in cart × weight per piece.
+        {form.prefilled && (
+          <p className="text-sm rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3">
+            Your weight rates are filled in below. Press <strong>Save Settings</strong> to start using them.
           </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-sm font-medium">Weight per Piece (grams)</label>
-            <input
-              type="number"
-              className="w-full border rounded-lg px-3 py-2 text-sm mt-1"
-              value={form.weightPerPiece ?? 0}
-              onChange={(e) => setForm({ ...form, weightPerPiece: Number(e.target.value) })}
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium">Price per Kg (₹)</label>
-            <input
-              type="number"
-              className="w-full border rounded-lg px-3 py-2 text-sm mt-1"
-              value={form.pricePerKg ?? 0}
-              onChange={(e) => setForm({ ...form, pricePerKg: Number(e.target.value) })}
-            />
-          </div>
-        </div>
-        <p className="text-xs text-brand-ink/50 -mt-1">
-          e.g. 250g per piece and ₹60/kg means a 3-piece order (750g) rounds up to 1kg → ₹60 shipping.
-        </p>
+        )}
 
-        <div>
-          <label className="text-sm font-medium">Default Shipping Charge (₹)</label>
-          <input
-            type="number"
-            className="w-full border rounded-lg px-3 py-2 text-sm mt-1"
-            value={form.defaultShippingCharge ?? 0}
-            onChange={(e) => setForm({ ...form, defaultShippingCharge: Number(e.target.value) })}
+        <Section
+          title="Shipping rates: all other states"
+          hint="Used for every state that doesn't have its own chart. Weight is rounded up: 1.2 kg is charged as 1 to 2 kg."
+        >
+          <RateChart
+            slabs={form.weightSlabs}
+            extraPerKg={form.extraPerKg}
+            onSlabs={(weightSlabs) => set({ weightSlabs })}
+            onExtra={(v) => set({ extraPerKg: v })}
           />
-          <p className="text-xs text-brand-ink/50 mt-1">
-            Used instead of the weight calculation if Weight per Piece or Price per Kg is 0.
-          </p>
-        </div>
+        </Section>
 
-        <div>
-          <label className="text-sm font-medium">Free Shipping Above (₹)</label>
-          <input type="number" className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.freeShippingAbove ?? 0} onChange={(e) => setForm({ ...form, freeShippingAbove: Number(e.target.value) })} />
-          <p className="text-xs text-brand-ink/50 mt-1">0 disables free shipping.</p>
-        </div>
+        <Section title="State rates" hint="Give a state its own price chart, or stop delivery to it.">
+          {form.stateShipping.map((r, idx) => {
+            const ownChart = r.weightSlabs?.length > 0;
+            const deliver = r.enabled !== false;
+            return (
+              <div key={r.state} className="border rounded-lg p-3 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-semibold text-sm">{r.state}</h3>
+                  <button type="button" onClick={() => removeRule(idx)} className="text-brand-magenta p-1" title={`Remove ${r.state}`}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
 
-        {/* ───────── State-wise shipping ───────── */}
-        <div className="pt-4 border-t">
-          <h2 className="font-semibold text-sm">State-wise shipping</h2>
-          <p className="text-xs text-brand-ink/50 mb-3">
-            Add a state to override the defaults for it. Leave a field blank to use the default above.
-            Untick &quot;Deliver&quot; to stop orders to that state. Weight per piece is always global.
-          </p>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={deliver} onChange={(e) => updateRule(idx, { enabled: e.target.checked })} />
+                  We deliver to this state
+                </label>
 
-          <div className="flex gap-2 mb-3">
+                {deliver && (
+                  <>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={ownChart}
+                        onChange={(e) =>
+                          updateRule(idx, {
+                            weightSlabs: e.target.checked ? [...form.weightSlabs] : [],
+                            extraPerKg: e.target.checked ? form.extraPerKg : null
+                          })
+                        }
+                      />
+                      Use a separate price chart
+                    </label>
+
+                    {ownChart && (
+                      <RateChart
+                        slabs={r.weightSlabs}
+                        extraPerKg={r.extraPerKg}
+                        onSlabs={(weightSlabs) => updateRule(idx, { weightSlabs })}
+                        onExtra={(v) => updateRule(idx, { extraPerKg: v })}
+                      />
+                    )}
+
+                    <Field label="Free shipping above (₹)" hint="Leave blank to use the store-wide value below.">
+                      <input
+                        type="number"
+                        min="0"
+                        className={inputClass}
+                        value={r.freeShippingAbove ?? ''}
+                        onChange={(e) => updateRule(idx, { freeShippingAbove: numOrNull(e.target.value) })}
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
+            );
+          })}
+
+          <div className="flex gap-2">
             <select
-              className="flex-1 border rounded-lg px-3 py-2 text-sm"
+              className="flex-1 min-w-0 border rounded-lg px-3 py-2 text-sm"
               value={stateToAdd}
               onChange={(e) => setStateToAdd(e.target.value)}
+              aria-label="State to add"
             >
               <option value="">Select a state…</option>
               {availableStates.map((s) => (
@@ -277,68 +434,51 @@ export default function AdminSettingsPage() {
               <Plus size={14} /> Add state
             </button>
           </div>
+        </Section>
 
-          {form.stateShipping.length === 0 ? (
-            <p className="text-xs text-brand-ink/50">No state rules yet. All states use the default shipping.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-brand-ink/60 border-b">
-                    <th className="py-2 pr-2 font-medium">State</th>
-                    <th className="py-2 px-2 font-medium">Deliver</th>
-                    <th className="py-2 px-2 font-medium">₹ / kg</th>
-                    <th className="py-2 px-2 font-medium">Flat ₹</th>
-                    <th className="py-2 px-2 font-medium">Free above ₹</th>
-                    <th className="py-2 pl-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {form.stateShipping.map((r, idx) => (
-                    <tr key={r.state} className="border-b align-middle" style={{ opacity: r.enabled === false ? 0.6 : 1 }}>
-                      <td className="py-2 pr-2 whitespace-nowrap">{r.state}</td>
-                      <td className="py-2 px-2">
-                        <input
-                          type="checkbox"
-                          checked={r.enabled !== false}
-                          onChange={(e) => updateRule(idx, { enabled: e.target.checked })}
-                        />
-                      </td>
-                      {['pricePerKg', 'defaultShippingCharge', 'freeShippingAbove'].map((field) => (
-                        <td key={field} className="py-2 px-2">
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="default"
-                            disabled={r.enabled === false}
-                            className="w-24 border rounded-lg px-2 py-1 text-sm disabled:bg-neutral-50"
-                            value={r[field] ?? ''}
-                            onChange={(e) => updateRule(idx, { [field]: numOrNull(e.target.value) })}
-                          />
-                        </td>
-                      ))}
-                      <td className="py-2 pl-2">
-                        <button type="button" onClick={() => removeRule(idx)} className="text-brand-magenta" title="Remove rule">
-                          <Trash2 size={15} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <Section title="Check a shipping charge" hint="Try a state and weight before saving.">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="State">
+              <select className={inputClass} value={testState} onChange={(e) => setTestState(e.target.value)}>
+                {INDIAN_STATES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Parcel weight (kg)">
+              <input type="number" min="0" step="0.1" className={inputClass} value={testKg} onChange={(e) => setTestKg(e.target.value)} />
+            </Field>
+          </div>
+          <p className="text-sm">
+            {!test.deliverable
+              ? `No delivery to ${testState}.`
+              : <>Shipping charge: <strong className="text-brand-magenta text-lg">₹{test.shippingCost}</strong></>}
+          </p>
+        </Section>
 
-        <div className="pt-4 border-t">
-          <label className="text-sm font-medium">SEO Title</label>
-          <input className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.seoTitle || ''} onChange={(e) => setForm({ ...form, seoTitle: e.target.value })} />
+        <Section title="Other shipping options">
+          <Field label="Free shipping above (₹)" hint="0 turns free shipping off.">
+            <input type="number" min="0" className={inputClass} value={form.freeShippingAbove ?? 0} onChange={(e) => set({ freeShippingAbove: Number(e.target.value) })} />
+          </Field>
+          <Field label="Default weight per piece (grams)" hint="Used only for products that have no weight entered.">
+            <input type="number" min="0" className={inputClass} value={form.weightPerPiece ?? 0} onChange={(e) => set({ weightPerPiece: Number(e.target.value) })} />
+          </Field>
+        </Section>
+
+        <Section title="Search engine (SEO)">
+          <Field label="SEO Title">
+            <input className={inputClass} value={form.seoTitle || ''} onChange={(e) => set({ seoTitle: e.target.value })} />
+          </Field>
+          <Field label="SEO Description">
+            <textarea className={inputClass} rows={3} value={form.seoDescription || ''} onChange={(e) => set({ seoDescription: e.target.value })} />
+          </Field>
+        </Section>
+
+        <div className="sticky bottom-0 py-3 bg-white/95 border-t">
+          <button type="submit" disabled={saving} className="btn-primary text-sm w-full sm:w-auto disabled:opacity-50">
+            {saving ? 'Saving…' : 'Save Settings'}
+          </button>
         </div>
-        <div>
-          <label className="text-sm font-medium">SEO Description</label>
-          <textarea className="w-full border rounded-lg px-3 py-2 text-sm mt-1" value={form.seoDescription || ''} onChange={(e) => setForm({ ...form, seoDescription: e.target.value })} />
-        </div>
-        <button className="btn-primary text-sm">Save Settings</button>
       </form>
     </div>
   );
