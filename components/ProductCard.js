@@ -32,7 +32,10 @@ const pillClass =
   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[1.5px] shadow-sm';
 
 function ProductCard({ product, priority = false }) {
-  const variant = product.variants?.[0];
+  // Show the first variant that has stock. Only when every variant is sold out
+  // does this fall back to the first one, and the card then shows "Sold out".
+  const variant =
+    product.variants?.find((v) => getVariantTotalStock(v) > 0) || product.variants?.[0];
   const image = variant?.images?.[0] || '/placeholder.png';
   const hoverImage = variant?.images?.[1]; // shown on hover when the product has a second photo
   const optionCount = product.variants?.length || 0;

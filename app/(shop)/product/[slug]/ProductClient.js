@@ -7,7 +7,7 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { Star, ShoppingBag, Zap, Heart, Share2, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
-import { getSizeStock, getCombinedStock } from '@/lib/stock';
+import { getSizeStock, getCombinedStock, getVariantTotalStock } from '@/lib/stock';
 import { applyDiscount, isDiscountLive } from '@/lib/discount';
 import { NO_SIZE, isNoSizeProduct } from '@/lib/noSize';
 import { useCart } from '@/components/CartContext';
@@ -61,7 +61,10 @@ export default function ProductClient({ data }) {
   // The hidden "One Size" entry is auto-selected so stock / cart / checkout work as usual.
   const noSize = product.category?.hasSizes === false || isNoSizeProduct(product);
 
-  const [activeVariant, setActiveVariant] = useState(product.variants?.[0] ?? null);
+  // Start on the first variant that has stock; if all are sold out, use the first one
+  const [activeVariant, setActiveVariant] = useState(
+    () => product.variants?.find((v) => getVariantTotalStock(v) > 0) ?? product.variants?.[0] ?? null
+  );
   const [activeImage, setActiveImage] = useState(0);
   const [activeSize, setActiveSize] = useState(noSize ? NO_SIZE : '');
   // Admin-defined option groups: { [groupName]: choiceLabel }
@@ -85,8 +88,16 @@ export default function ProductClient({ data }) {
 
   useEffect(() => {
     setMounted(true);
-    setFromDiscount(new URLSearchParams(window.location.search).get('src') === 'discount');
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    setFromDiscount(params.get('src') === 'discount');
+
+    // Open the variant whose card was clicked (?variant=<id>)
+    const picked = product.variants?.find((v) => String(v._id) === params.get('variant'));
+    if (picked) {
+      setActiveVariant(picked);
+      setActiveImage(0);
+    }
+  }, [product.variants]);
 
   // Offer price only when they came from the Discounts section AND the discount is still live.
   // Everywhere else the original price is used.
@@ -120,6 +131,8 @@ export default function ProductClient({ data }) {
 
   const selectedSizeStock = getSizeStock(activeVariant, activeSize);
   const sizeOutOfStock = !!activeSize && selectedSizeStock <= 0;
+  // Sold out applies to the SELECTED variant (or size) only, never the whole product
+  const soldOut = getVariantTotalStock(activeVariant) <= 0 || sizeOutOfStock;
 
   const selectedPant = useMemo(
     () => product.pantOptions?.find((p) => p._id === activePantId) || null,
@@ -208,8 +221,9 @@ export default function ProductClient({ data }) {
   }
 
   function handleShare() {
-    // Share the plain product link, not the ?src=discount one
-    const url = `${window.location.origin}${window.location.pathname}`;
+    // Share the selected variant, without ?src=discount
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const url = activeVariant?._id ? `${base}?variant=${activeVariant._id}` : base;
     if (navigator.share) {
       navigator.share({ title: product.name, url }).catch(() => {});
     } else {
@@ -556,7 +570,7 @@ export default function ProductClient({ data }) {
                 <span className="text-sm font-medium w-4 text-center" style={{ color: INK }}>{qty}</span>
                 <button
                   onClick={() => setQty((q) => (stock > 0 && finiteStock ? Math.min(stock, q + 1) : q + 1))}
-                  disabled={plusDisabled}
+                  disabled={plusDisabled || soldOut}
                   className="text-base leading-none disabled:opacity-30 disabled:cursor-not-allowed"
                   style={{ color: INK }}
                   aria-label="Increase quantity"
@@ -567,7 +581,7 @@ export default function ProductClient({ data }) {
               {lowStockLeft && (
                 <span className="text-xs font-medium" style={{ color: GOLD_DARK }}>Only {lowStockLeft} left</span>
               )}
-              {sizeOutOfStock && (
+              {soldOut && (
                 <span className="text-xs" style={{ color: INK_SOFT }}>Out of stock</span>
               )}
             </div>
@@ -576,19 +590,19 @@ export default function ProductClient({ data }) {
             <div className="hidden sm:flex flex-col gap-2.5 mt-8">
               <button
                 onClick={handleBuyNow}
-                disabled={sizeOutOfStock}
+                disabled={soldOut}
                 className="w-full flex items-center justify-center gap-2 font-semibold py-3.5 transition-colors bg-[#D96B91] hover:bg-[#C77A91] active:bg-[#C77A91] disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ color: CARD, borderRadius: '4px' }}
               >
-                <Zap size={16} fill={CARD} /> {sizeOutOfStock ? 'Out of Stock' : 'Buy Now'}
+                <Zap size={16} fill={CARD} /> {soldOut ? 'Out of Stock' : 'Buy Now'}
               </button>
               <button
                 onClick={handleAddToCart}
-                disabled={sizeOutOfStock}
+                disabled={soldOut}
                 className="w-full flex items-center justify-center gap-2 font-medium py-3.5 transition-colors hover:bg-[#F8DDE6] disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ border: `1px solid ${MAROON}`, color: MAROON, background: CARD, borderRadius: '4px' }}
               >
-                <ShoppingBag size={15} /> {sizeOutOfStock ? 'Out of Stock' : 'Add to Cart'}
+                <ShoppingBag size={15} /> {soldOut ? 'Out of Stock' : 'Add to Cart'}
               </button>
             </div>
 
@@ -655,7 +669,7 @@ export default function ProductClient({ data }) {
               You may also like
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-10">
-              {related.map((p) => <ProductCard key={p._id} product={p} />)}
+              {related.map((p) => <ProductCard key={p.cardKey || p._id} product={p} />)}
             </div>
           </div>
         )}
@@ -680,7 +694,7 @@ export default function ProductClient({ data }) {
           </div>
           <button
             onClick={handleAddToCart}
-            disabled={sizeOutOfStock}
+            disabled={soldOut}
             className="flex-1 flex items-center justify-center gap-1.5 font-medium py-2.5 text-sm disabled:opacity-40"
             style={{ border: `1px solid ${MAROON}`, color: MAROON, background: CARD, borderRadius: '4px' }}
           >
@@ -688,11 +702,11 @@ export default function ProductClient({ data }) {
           </button>
           <button
             onClick={handleBuyNow}
-            disabled={sizeOutOfStock}
+            disabled={soldOut}
             className="flex-1 flex items-center justify-center gap-1.5 font-semibold py-2.5 text-sm transition-colors bg-[#D96B91] active:bg-[#C77A91] disabled:opacity-40"
             style={{ color: CARD, borderRadius: '4px' }}
           >
-            <Zap size={15} fill={CARD} /> {sizeOutOfStock ? 'Sold out' : 'Buy now'}
+            <Zap size={15} fill={CARD} /> {soldOut ? 'Sold out' : 'Buy now'}
           </button>
         </div>,
         document.body

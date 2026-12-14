@@ -11,8 +11,9 @@ import { generateSku } from '@/lib/sku';
 import { computeBasePrice } from '@/lib/pricing';
 import { sanitizeFreeShipping } from '@/lib/freeShipping';
 import { sanitizeOptionGroups } from '@/lib/optionGroups';
-import { sanitizeDiscount, liveDiscountQuery } from '@/lib/discount';
+import { sanitizeDiscount, liveDiscountQuery, applyDiscount } from '@/lib/discount';
 import { NO_SIZE } from '@/lib/noSize';
+import { toVariantCards } from '@/lib/variantCards';
 
 // Clean each variant's stock fields before saving.
 // - 'common' -> commonStock >= 0 and every size row's own stock is forced to 0
@@ -38,14 +39,24 @@ function sanitizeVariantStock(variants) {
   });
 }
 
+// Extra card fields for the discount list (used only with split=variants)
+const toDiscountCard = (p) => ({
+  ...p,
+  discountPrice: applyDiscount(p.basePrice, p.discount),
+  href: `/product/${p.slug}?src=discount`,
+});
+
 // GET /api/products?category=slug&size=M&minPrice=0&maxPrice=2000&sort=newest&page=1&limit=20&flag=bestseller
 // Pass limit=all to skip pagination entirely and return every matching product.
 // flag=discount returns only products whose discount is live right now.
+// split=variants returns one entry per variant (for the storefront grids).
+// Leave it out wherever whole products are needed, such as the admin panel.
 export async function GET(req) {
   try {
     await dbConnect();
     const { searchParams } = new URL(req.url);
     const query = { isActive: true };
+    const split = searchParams.get('split') === 'variants';
 
     const categorySlug = searchParams.get('category');
     if (categorySlug) {
@@ -63,9 +74,10 @@ export async function GET(req) {
     const size = searchParams.get('size');
     if (size) query['variants.sizes.size'] = size;
 
+    // With split=variants the price filter runs per variant, further below
     const minPrice = searchParams.get('minPrice');
     const maxPrice = searchParams.get('maxPrice');
-    if (minPrice || maxPrice) {
+    if (!split && (minPrice || maxPrice)) {
       query.basePrice = {};
       if (minPrice) query.basePrice.$gte = Number(minPrice);
       if (maxPrice) query.basePrice.$lte = Number(maxPrice);
@@ -114,14 +126,28 @@ export async function GET(req) {
       .sort(sortMap[sort] || sortMap.newest)
       .lean(); // plain objects: much faster than hydrating Mongoose documents
 
-    if (!fetchAll) {
+    // Variant cards are paginated after splitting, so fetch every match first
+    if (!fetchAll && !split) {
       productsQuery = productsQuery.skip((page - 1) * limit).limit(limit);
     }
 
-    const [products, total] = await Promise.all([
+    let [products, total] = await Promise.all([
       productsQuery,
       Product.countDocuments(query),
     ]);
+
+    if (split) {
+      let cards = toVariantCards(products, flag === 'discount' ? toDiscountCard : undefined);
+
+      if (size) cards = cards.filter((c) => c.variants?.[0]?.sizes?.some((s) => s.size === size));
+      if (minPrice) cards = cards.filter((c) => c.basePrice >= Number(minPrice));
+      if (maxPrice) cards = cards.filter((c) => c.basePrice <= Number(maxPrice));
+      if (sort === 'priceLow') cards.sort((a, b) => a.basePrice - b.basePrice);
+      if (sort === 'priceHigh') cards.sort((a, b) => b.basePrice - a.basePrice);
+
+      total = cards.length;
+      products = fetchAll ? cards : cards.slice((page - 1) * limit, page * limit);
+    }
 
     return NextResponse.json(
       {

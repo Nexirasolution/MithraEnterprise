@@ -8,6 +8,7 @@ import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
 import { toCardProduct } from '@/lib/cardProduct';
+import { toVariantCards } from '@/lib/variantCards';
 
 // Theme: rose pink / champagne gold / maroon (keep in sync with the homepage)
 const ROSE = '#D96B91';        // Rose Pink: primary (links, current page, icon)
@@ -20,7 +21,7 @@ const INK_SOFT = '#8A5F58';    // muted brown: secondary text
 const ROSE_GOLD = '#B76E79';   // Rose Gold: borders
 const FONT_SERIF = "Georgia, 'Times New Roman', serif";
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 24; // products per page (each shows one card per variant)
 const MAX_PAGE = 100; // stops bots from creating endless cache entries
 
 // Sort values the <Filters> dropdown can produce -> Mongo sort
@@ -77,8 +78,8 @@ const getCategoryPageData = unstable_cache(
 
     const [products, total] = await Promise.all([
       Product.find(query)
-        // Only what the card needs, and only the first variant
-        .select({ slug: 1, name: 1, basePrice: 1, variants: { $slice: 1 } })
+        // Only what the card needs, with ALL variants
+        .select({ slug: 1, name: 1, basePrice: 1, variants: 1 })
         .sort({ ...SORT_MAP[apiSort], _id: -1 }) // _id keeps page order stable
         .skip((page - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
@@ -98,11 +99,12 @@ const getCategoryPageData = unstable_cache(
           : null,
       },
       subcategories: plain.subs,
-      cards: plain.products.map(toCardProduct),
+      // One card per variant, each with its own stock
+      cards: toVariantCards(plain.products, (p) => toCardProduct(p)),
       total,
     };
   },
-  ['category-page'],
+  ['category-page', 'variant-cards'], // new key, so old cached cards are not reused
   { revalidate: 600, tags: ['products', 'categories'] }
 );
 
@@ -236,7 +238,7 @@ export default async function CategoryPage({ params, searchParams }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
             {cards.map((p, i) => (
               // First row loads first (it is above the fold)
-              <ProductCard key={p._id} product={p} priority={page === 1 && i < 2} />
+              <ProductCard key={p.cardKey || p._id} product={p} priority={page === 1 && i < 2} />
             ))}
           </div>
         )}
