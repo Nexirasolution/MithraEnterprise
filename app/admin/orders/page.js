@@ -53,6 +53,13 @@ function pageList(current, total) {
   return out;
 }
 
+// Category refs may be a populated object, an ObjectId-like value, or a string.
+// Always normalise to a plain string ID so === comparisons are reliable.
+function catId(c) {
+  if (!c) return '';
+  return String(c._id || c);
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
@@ -77,6 +84,7 @@ export default function AdminOrdersPage() {
     setLoading(true);
     try {
       const params = new URLSearchParams();
+      params.set('limit', 'all'); // fetch every order; filtering/pagination happen below
       if (status) params.set('status', status);
       if (search) params.set('search', search);
       const res = await fetch(`/api/orders?${params.toString()}`);
@@ -111,10 +119,21 @@ export default function AdminOrdersPage() {
 
   const index = useMemo(() => buildProductIndex(products), [products]);
 
-  function catId(c) { return c?._id || c; }
-  function parentId(c) {
-    const full = categories.find((cat) => cat._id === catId(c));
-    return full?.parent?._id || full?.parent || null;
+  // Map of categoryId -> parentId, built once instead of searching per call
+  const parentMap = useMemo(() => {
+    const map = new Map();
+    categories.forEach((c) => map.set(catId(c), c.parent ? catId(c.parent) : null));
+    return map;
+  }, [categories]);
+
+  const nameMap = useMemo(() => {
+    const map = new Map();
+    categories.forEach((c) => map.set(catId(c), c.name));
+    return map;
+  }, [categories]);
+
+  function categoryName(catRef) {
+    return nameMap.get(catId(catRef)) || catRef?.name || '';
   }
 
   // Resolve each order's items to categories once, for filtering + display
@@ -146,13 +165,13 @@ export default function AdminOrdersPage() {
 
       if (categoryFilter === 'all') return true;
       for (const cid of o.categoryIds) {
-        if (cid === categoryFilter || parentId(cid) === categoryFilter) return true;
+        if (cid === categoryFilter || parentMap.get(cid) === categoryFilter) return true;
       }
       return false;
     });
-  }, [enrichedOrders, categoryFilter, categories, dateFrom, dateTo]);
+  }, [enrichedOrders, categoryFilter, parentMap, dateFrom, dateTo]);
 
-  // ── Pagination (applied after the category filter) ──
+  // ── Pagination (applied after the category + date filters) ──
   const totalOrders = filteredOrders.length;
   const totalPages = Math.max(1, Math.ceil(totalOrders / pageSize));
   const currentPage = Math.min(page, totalPages); // clamp if data shrinks
@@ -169,10 +188,7 @@ export default function AdminOrdersPage() {
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function categoryName(catRef) {
-    const cid = catId(catRef);
-    return categories.find((c) => c._id === cid)?.name || catRef?.name || '';
-  }
+  const topCategories = categories.filter((c) => !c.parent);
 
   return (
     <div>
@@ -196,13 +212,13 @@ export default function AdminOrdersPage() {
           className="border rounded-lg px-3 py-2 text-sm"
         >
           <option value="all">All Categories</option>
-          {categories.filter((c) => !c.parent).map((parent) => (
-            <optgroup key={parent._id} label={parent.name}>
-              <option value={parent._id}>{parent.name} (all)</option>
+          {topCategories.map((parent) => (
+            <optgroup key={catId(parent)} label={parent.name}>
+              <option value={catId(parent)}>{parent.name} (all)</option>
               {categories
-                .filter((c) => (c.parent?._id || c.parent) === parent._id)
+                .filter((c) => c.parent && catId(c.parent) === catId(parent))
                 .map((child) => (
-                  <option key={child._id} value={child._id}>— {child.name}</option>
+                  <option key={catId(child)} value={catId(child)}>— {child.name}</option>
                 ))}
             </optgroup>
           ))}

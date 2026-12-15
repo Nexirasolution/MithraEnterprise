@@ -32,28 +32,46 @@ export async function POST(req) {
   }
 }
 
+// Escape user input before using it inside a RegExp
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export const GET = requireAdmin(async (req) => {
   await dbConnect();
   const { searchParams } = new URL(req.url);
   const status = searchParams.get('status');
   const search = searchParams.get('search');
+
   const query = {};
   if (status) query.status = status;
   if (search) {
+    const safe = escapeRegex(search.trim());
     query.$or = [
-      { orderNumber: { $regex: search, $options: 'i' } },
-      { 'customer.name': { $regex: search, $options: 'i' } },
-      { 'customer.phone': { $regex: search, $options: 'i' } }
+      { orderNumber: { $regex: safe, $options: 'i' } },
+      { 'customer.name': { $regex: safe, $options: 'i' } },
+      { 'customer.phone': { $regex: safe, $options: 'i' } },
     ];
   }
-  const page = Number(searchParams.get('page') || 1);
-  const limit = Number(searchParams.get('limit') || 20);
+
+  // `limit=all` returns every matching order (no pagination)
+  const limitParam = searchParams.get('limit');
+  const fetchAll = limitParam === 'all';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const limit = fetchAll ? 0 : Math.max(1, Number(limitParam) || 20);
+
+  let cursor = Order.find(query).sort({ createdAt: -1 });
+  if (!fetchAll) cursor = cursor.skip((page - 1) * limit).limit(limit);
+
   const [orders, total] = await Promise.all([
-    Order.find(query)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit),
-    Order.countDocuments(query)
+    cursor.lean(),
+    Order.countDocuments(query),
   ]);
-  return NextResponse.json({ orders, total, page, pages: Math.ceil(total / limit) });
+
+  return NextResponse.json({
+    orders,
+    total,
+    page: fetchAll ? 1 : page,
+    pages: fetchAll ? 1 : Math.ceil(total / limit),
+  });
 });
