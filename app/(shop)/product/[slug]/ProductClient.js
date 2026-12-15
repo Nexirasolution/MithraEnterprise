@@ -676,7 +676,7 @@ export default function ProductClient({ data }) {
               You may also like
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-10">
-              {related.map((p) => <ProductCard key={p.cardKey || p._id} product={p} />)}
+              {related.map((p) => <ProductCard key={p._id} product={p} />)}
             </div>
           </div>
         )}

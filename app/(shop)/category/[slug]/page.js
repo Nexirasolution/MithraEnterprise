@@ -8,7 +8,7 @@ import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Category from '@/models/Category';
 import { toCardProduct } from '@/lib/cardProduct';
-import { toVariantCards, inStockQuery } from '@/lib/variantCards';
+import { inStockQuery } from '@/lib/stock';
 
 // Theme: rose pink / champagne gold / maroon (keep in sync with the homepage)
 const ROSE = '#D96B91';        // Rose Pink: primary (links, current page, icon)
@@ -21,7 +21,7 @@ const INK_SOFT = '#8A5F58';    // muted brown: secondary text
 const ROSE_GOLD = '#B76E79';   // Rose Gold: borders
 const FONT_SERIF = "Georgia, 'Times New Roman', serif";
 
-const PAGE_SIZE = 24; // products per page (each shows one card per variant)
+const PAGE_SIZE = 24; // products per page
 const MAX_PAGE = 100; // stops bots from creating endless cache entries
 
 // Sort values the <Filters> dropdown can produce -> Mongo sort
@@ -100,12 +100,12 @@ const getCategoryPageData = unstable_cache(
           : null,
       },
       subcategories: plain.subs,
-      // One card per variant, each with its own stock
-      cards: toVariantCards(plain.products, (p) => toCardProduct(p)),
+      // One card per product; colours are chosen on the product page
+      cards: plain.products.map((p) => toCardProduct(p)),
       total,
     };
   },
-  ['category-page', 'in-stock'], // new key, so old cached cards are not reused
+  ['category-page', 'main-products'], // new key, so old cached cards are not reused
   { revalidate: 600, tags: ['products', 'categories'] }
 );
 
@@ -239,7 +239,7 @@ export default async function CategoryPage({ params, searchParams }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-4">
             {cards.map((p, i) => (
               // First row loads first (it is above the fold)
-              <ProductCard key={p.cardKey || p._id} product={p} priority={page === 1 && i < 2} />
+              <ProductCard key={p._id} product={p} priority={page === 1 && i < 2} />
             ))}
           </div>
         )}

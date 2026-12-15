@@ -2,7 +2,6 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { getProductPageData } from '@/lib/products';
 import { toCardProduct } from '@/lib/cardProduct';
-import { toVariantCards } from '@/lib/variantCards';
 import ProductClient from './ProductClient';
 
 // ISR: served from the CDN, regenerated in the background at most every 10 minutes.
@@ -33,8 +32,8 @@ export default async function Page({ params }) {
 
   // Related products only need the card fields. Everything passed to a client
   // component is serialized into the page HTML, so send less.
-  // One card per variant, each with its own stock.
-  const related = toVariantCards(data.related || [], (p) => toCardProduct(p));
+  // One card per product; colours are chosen on the product page.
+  const related = (data.related || []).map((p) => toCardProduct(p));
 
   return <ProductClient data={{ ...data, related }} />;
 }

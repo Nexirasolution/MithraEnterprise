@@ -5,7 +5,7 @@ import Filters from '@/components/Filters';
 import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { toCardProduct } from '@/lib/cardProduct';
-import { toVariantCards, inStockQuery } from '@/lib/variantCards';
+import { inStockQuery } from '@/lib/stock';
 
 // Theme: rose pink / champagne gold / maroon (keep in sync with the homepage)
 const ROSE = '#D96B91';        // Rose Pink: primary (links, current page)
@@ -15,7 +15,7 @@ const INK_SOFT = '#8A5F58';    // muted Dark Brown: secondary text
 const ROSE_GOLD = '#B76E79';   // Rose Gold: borders
 const FONT_SERIF = "Georgia, 'Times New Roman', serif";
 
-const PAGE_SIZE = 24; // products per page (each shows one card per in-stock variant)
+const PAGE_SIZE = 24; // products per page
 const MAX_PAGE = 100; // stops bots from creating endless cache entries
 
 const SORT_MAP = {
@@ -50,12 +50,12 @@ const getProducts = unstable_cache(
     const plain = JSON.parse(JSON.stringify(products));
 
     return {
-      // One card per in-stock variant
-      cards: toVariantCards(plain, (p) => toCardProduct(p)),
+      // One card per product; colours are chosen on the product page
+      cards: plain.map((p) => toCardProduct(p)),
       total,
     };
   },
-  ['products-list', 'in-stock'], // new key, so old cached cards are not reused
+  ['products-list', 'main-products'], // new key, so old cached cards are not reused
   { revalidate: 600, tags: ['products'] }
 );
 
@@ -112,7 +112,7 @@ export default async function ProductsPage({ searchParams }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-10 mt-6">
             {cards.map((p, i) => (
               // First row loads first (it is above the fold)
-              <ProductCard key={p.cardKey || p._id} product={p} priority={page === 1 && i < 2} />
+              <ProductCard key={p._id} product={p} priority={page === 1 && i < 2} />
             ))}
           </div>
         )}
