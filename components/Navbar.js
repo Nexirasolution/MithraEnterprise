@@ -299,7 +299,7 @@ export default function Navbar() {
                     tabIndex={searchOpen ? 0 : -1}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search kurtis, nighties, innerwear..."
+                    placeholder="Search handbags, stationery, gifts..."
                     className="bg-transparent outline-none w-full text-sm"
                     style={{ color: INK }}
                   />

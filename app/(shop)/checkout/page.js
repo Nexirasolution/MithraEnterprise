@@ -30,7 +30,21 @@ const inputStyle = { border: `1px solid ${LINE}`, borderRadius: '3px', color: IN
 
 const sectionHeadClass = 'text-[11px] font-medium uppercase tracking-[0.18em] mb-4';
 
-function SSRKInput({ placeholder, type = 'text', value, onChange, autoComplete, inputMode, maxLength }) {
+// Mobile number: exactly 10 digits, no spaces, no +91, no other characters
+const PHONE_RE = /^\d{10}$/;
+
+// Keeps only digits, max 10. Used while typing.
+const cleanPhone = (v) => String(v || '').replace(/\D/g, '').slice(0, 10);
+
+// Used on paste: "+91 98765 43210", "091234 56789", "98765-43210" all become 10 digits.
+function phoneFromPaste(text) {
+  let digits = String(text || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2); // +91 / 91 prefix
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1); // leading 0
+  return digits.slice(0, 10);
+}
+
+function SSRKInput({ placeholder, type = 'text', value, onChange, autoComplete, inputMode, maxLength, onPaste, onBlur, invalid }) {
   return (
     <input
       type={type}
@@ -40,8 +54,11 @@ function SSRKInput({ placeholder, type = 'text', value, onChange, autoComplete, 
       maxLength={maxLength}
       value={value}
       onChange={onChange}
+      onPaste={onPaste}
+      onBlur={onBlur}
+      aria-invalid={invalid || undefined}
       className={inputClass}
-      style={inputStyle}
+      style={invalid ? { ...inputStyle, borderColor: RUST } : inputStyle}
     />
   );
 }
@@ -77,6 +94,7 @@ export default function CheckoutPage() {
     name: '', phone: '', email: '',
     line1: '', line2: '', city: '', state: '', pincode: '', landmark: ''
   });
+  const [phoneTouched, setPhoneTouched] = useState(false);
 
   // Coupon: `coupon` is what the user types, `appliedCoupon` is only set
   // after the server confirms the code is valid.
@@ -271,6 +289,10 @@ export default function CheckoutPage() {
     if (!form.name || !form.phone || !form.line1 || !form.city || !form.state || !form.pincode) {
       toast.error('Please fill all required fields'); return;
     }
+    if (!PHONE_RE.test(form.phone)) {
+      setPhoneTouched(true);
+      toast.error('Enter a valid 10-digit mobile number (no spaces or +91)'); return;
+    }
     if (!deliverable) { toast.error(`Sorry, we don't deliver to ${form.state} yet`); return; }
     if (items.length === 0) { toast.error('Your cart is empty'); return; }
     if (shipping === null) { toast.error('Shipping is still being calculated, please wait'); return; }
@@ -402,6 +424,9 @@ export default function CheckoutPage() {
 
   const applyDisabled = applyingCoupon || !coupon.trim();
 
+  // Show the phone error once the customer has left the field (or tried to order)
+  const phoneInvalid = phoneTouched && form.phone.length > 0 && !PHONE_RE.test(form.phone);
+
   return (
     <div style={{ background: PAPER }}>
       <div className="max-w-4xl mx-auto px-5 sm:px-8 py-8 sm:py-14">
@@ -439,7 +464,28 @@ export default function CheckoutPage() {
             <p className={sectionHeadClass} style={{ color: MAROON }}>Shipping Details</p>
             <div className="space-y-3">
               <SSRKInput placeholder="Full Name *" autoComplete="name" value={form.name} onChange={(e) => update('name', e.target.value)} />
-              <SSRKInput placeholder="Phone Number *" type="tel" inputMode="numeric" autoComplete="tel" value={form.phone} onChange={(e) => update('phone', e.target.value)} />
+              <div>
+                <SSRKInput
+                  placeholder="Mobile Number * (10 digits)"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  maxLength={10}
+                  value={form.phone}
+                  invalid={phoneInvalid}
+                  onChange={(e) => update('phone', cleanPhone(e.target.value))}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    update('phone', phoneFromPaste(e.clipboardData.getData('text')));
+                  }}
+                  onBlur={() => setPhoneTouched(true)}
+                />
+                {phoneInvalid && (
+                  <p role="alert" className="text-xs mt-1" style={{ color: RUST }}>
+                    Enter a 10-digit mobile number, without spaces or +91.
+                  </p>
+                )}
+              </div>
               <SSRKInput placeholder="Email (optional)" type="email" autoComplete="email" value={form.email} onChange={(e) => update('email', e.target.value)} />
               <SSRKInput placeholder="Address Line 1 *" autoComplete="address-line1" value={form.line1} onChange={(e) => update('line1', e.target.value)} />
               <SSRKInput placeholder="Address Line 2" autoComplete="address-line2" value={form.line2} onChange={(e) => update('line2', e.target.value)} />

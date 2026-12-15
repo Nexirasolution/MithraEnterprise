@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
+import Category from '@/models/Category';
 import { requireAdmin } from '@/lib/apiAuth';
 import { getProductPageData, getFilter } from '@/lib/products';
 import { computeBasePrice } from '@/lib/pricing';
@@ -9,6 +10,7 @@ import { sanitizeFreeShipping } from '@/lib/freeShipping';
 import { sanitizeOptionGroups } from '@/lib/optionGroups';
 import { sanitizeDiscount } from '@/lib/discount';
 import { NO_SIZE } from '@/lib/noSize';
+import { validateVariants, validateWeight } from '@/lib/productValidation';
 
 // Updates skip schema validators, so clean each variant's stock fields here.
 // - Only touches a variant that actually sends `stockMode`, so a partial update
@@ -75,8 +77,25 @@ export const PUT = requireAdmin(async (req, { params }) => {
   // SKU is auto-managed and permanently locked after creation.
   delete body.sku;
 
-  // Weight is entered manually in grams; never allow negatives (updates skip schema validators)
-  if ('weight' in body) body.weight = Math.max(0, Number(body.weight) || 0);
+  // ── Mandatory: weight, price, stock ──
+  // Only checked when the request actually sends them, so partial updates
+  // (e.g. toggling a flag) keep working. A request that sends weight or
+  // variants must send valid values.
+  if ('weight' in body) {
+    const weightError = validateWeight(body.weight);
+    if (weightError) return NextResponse.json({ error: weightError }, { status: 400 });
+    body.weight = Number(body.weight); // grams
+  }
+
+  if (body.variants !== undefined) {
+    const categoryId = body.category?._id || body.category || current.category;
+    const cat = await Category.findById(categoryId).select('hasSizes').lean();
+    const categoryHasSizes = cat ? cat.hasSizes !== false : true;
+
+    // Validate on the raw body, before sanitizeVariantStock zeroes common-mode size stock
+    const variantError = validateVariants(body.variants, { hasSizes: categoryHasSizes });
+    if (variantError) return NextResponse.json({ error: variantError }, { status: 400 });
+  }
 
   // Clean freeShipping / freeShippingStates (updates skip schema validators)
   sanitizeFreeShipping(body);

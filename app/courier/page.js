@@ -9,7 +9,6 @@ const primary = 'h-12 rounded-xl bg-[#702D24] px-5 text-sm font-semibold text-wh
 const soft = 'h-11 flex items-center justify-center rounded-xl border border-[#B76E79]/40 text-sm font-medium text-[#702D24]';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const address = (a = {}) => [a.line1, a.line2, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
-const kg = (g) => `${(g / 1000).toFixed(2)} kg`;
 
 export default function CourierPage() {
   const [data, setData] = useState(null);
@@ -131,7 +130,7 @@ export default function CourierPage() {
 
         {!loading && data && (
           <p className="text-sm text-[#8A5F58]">
-            <b className="text-[#702D24]">{orders.length}</b> parcels, <b className="text-[#702D24]">{kg(orders.reduce((s, o) => s + o.grams, 0))}</b> total
+            <b className="text-[#702D24]">{orders.length}</b> parcels
           </p>
         )}
         {error && !sel && <p role="alert" className={`${card} p-4 text-sm text-red-700`}>{error}</p>}
@@ -148,17 +147,13 @@ export default function CourierPage() {
                   <p className="font-semibold break-all">{o.orderNumber}</p>
                   <p className="text-xs text-[#8A5F58]">Ordered {new Date(o.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
                 </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-xl text-[#702D24]" style={serif}>{kg(o.grams)}</p>
-                  <p className="text-xs text-[#8A5F58]">{o.pieces} pieces</p>
-                </div>
+                <p className="shrink-0 text-right text-sm text-[#8A5F58]">{o.pieces} {o.pieces === 1 ? 'piece' : 'pieces'}</p>
               </div>
               <div className="flex-1 space-y-1">
                 <p className="text-lg leading-snug" style={serif}>{o.customer}</p>
                 <p className="text-sm leading-relaxed break-words">{address(o.to)}</p>
                 <p className="text-sm font-medium">{o.phone}</p>
               </div>
-              {o.missing && <p className="rounded-lg bg-[#F5E6A8]/60 px-3 py-2 text-xs">Weight is incomplete. Please weigh this parcel.</p>}
               {o.cod > 0 && <p className="rounded-lg bg-[#F8DDE6] px-3 py-2 text-sm font-semibold">Collect cash ₹{o.cod}</p>}
               {tab === 'shipped' && (
                 <div className="rounded-lg bg-[#FDF2F5] px-3 py-2 text-sm">
@@ -186,7 +181,7 @@ export default function CourierPage() {
             <div>
               <h2 className="text-xl text-[#702D24] break-all" style={serif}>Order {sel.orderNumber}</h2>
               <p className="mt-1 text-sm">{sel.customer}, {address(sel.to)}</p>
-              <p className="text-sm text-[#8A5F58]">{kg(sel.grams)}, {sel.pieces} pieces</p>
+              <p className="text-sm text-[#8A5F58]">{sel.pieces} {sel.pieces === 1 ? 'piece' : 'pieces'}</p>
             </div>
             <label className="block text-sm font-medium space-y-1">
               <span>Courier price (₹)</span>

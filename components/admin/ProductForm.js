@@ -23,8 +23,8 @@ const PAPER = '#FFFFFF';        // Pure White: cards and inputs
 const DISABLED_BG = '#F8DDE6';  // Blush Pink: disabled fields
 
 function emptySize() {
-  // price '' = "use the variant price"
-  return { size: '', stock: 0, sku: '', price: '' };
+  // price '' = "use the variant price"; stock '' = not entered yet (stock is mandatory)
+  return { size: '', stock: '', sku: '', price: '' };
 }
 
 function emptyVariant() {
@@ -92,6 +92,9 @@ function buildInitialOptionGroups(p) {
   }
   return [];
 }
+
+// True when a numeric input is empty / not a number
+const isBlank = (x) => x === '' || x == null || Number.isNaN(Number(x));
 
 // Shared input style
 const inputStyle = {
@@ -206,7 +209,8 @@ function ImageSlot({ value, onChange, onRemove, showRemove }) {
 // Reusable editor for a list of named add-on options (Gift Packaging / Extra Accessory).
 // Each option gets its own image, extra price (added on top of the
 // variant price when a customer picks it), stock, and optional SKU.
-function AddonOptionsEditor({ title, nameHint, options, onAdd, onUpdate, onRemove }) {
+// Exported so BulkAddProductsPage can reuse it.
+export function AddonOptionsEditor({ title, nameHint, options, onAdd, onUpdate, onRemove }) {
   return (
     <div style={cardStyle}>
       <div className="flex items-center justify-between mb-3">
@@ -491,23 +495,45 @@ export default function ProductForm({ initial, productId }) {
       return;
     }
 
-    // Sizes are only required when the category uses sizes
-    if (hasSizes) {
-      const missing = form.variants.findIndex(
-        (v) => !(v.sizes || []).some((s) => (s.size || '').trim())
-      );
-      if (missing !== -1) {
-        toast.error(`Variant ${missing + 1} needs at least one size`);
+    // ── Mandatory: weight, price, stock ──
+    if (!(Number(form.weight) > 0)) {
+      toast.error('Enter the product weight in grams');
+      return;
+    }
+
+    for (let i = 0; i < form.variants.length; i++) {
+      const v = form.variants[i];
+      const label = `Variant ${i + 1}`;
+
+      if (!(Number(v.price) > 0)) {
+        toast.error(`${label}: enter a default price`);
         return;
       }
 
-      // Common stock: the shared pool must be entered
-      const noCommon = form.variants.findIndex(
-        (v) => v.stockMode === 'common' && (v.commonStock === '' || v.commonStock == null || Number(v.commonStock) < 0)
-      );
-      if (noCommon !== -1) {
-        toast.error(`Variant ${noCommon + 1}: enter the common stock, or switch to "Stock per size"`);
-        return;
+      if (hasSizes) {
+        const named = (v.sizes || []).filter((s) => (s.size || '').trim());
+        if (named.length === 0) {
+          toast.error(`${label} needs at least one size`);
+          return;
+        }
+        if (v.stockMode === 'common') {
+          if (isBlank(v.commonStock) || Number(v.commonStock) < 0) {
+            toast.error(`${label}: enter the common stock, or switch to "Stock per size"`);
+            return;
+          }
+        } else {
+          const missingStock = named.find((s) => isBlank(s.stock) || Number(s.stock) < 0);
+          if (missingStock) {
+            toast.error(`${label}: enter stock for size "${missingStock.size}"`);
+            return;
+          }
+        }
+      } else {
+        const stock = v.sizes?.[0]?.stock;
+        if (isBlank(stock) || Number(stock) < 0) {
+          toast.error(`${label}: enter the stock`);
+          return;
+        }
       }
     }
 
@@ -634,16 +660,21 @@ export default function ProductForm({ initial, productId }) {
     };
     delete payload.sku;
 
-    const url = productId ? `/api/products/${productId}` : '/api/products';
-    const method = productId ? 'PUT' : 'POST';
-    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    const data = await res.json();
-    setSaving(false);
-    if (res.ok) {
-      toast.success(productId ? 'Product updated' : 'Product created');
-      router.push('/admin/products');
-    } else {
-      toast.error(data.error || 'Something went wrong');
+    try {
+      const url = productId ? `/api/products/${productId}` : '/api/products';
+      const method = productId ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(productId ? 'Product updated' : 'Product created');
+        router.push('/admin/products');
+      } else {
+        toast.error(data.error || 'Something went wrong');
+      }
+    } catch (err) {
+      toast.error(err.message || 'Something went wrong');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -723,10 +754,11 @@ export default function ProductForm({ initial, productId }) {
             />
           </div>
           <div>
-            <label style={labelStyle}>Weight (grams)</label>
+            <label style={labelStyle}>Weight (grams) *</label>
             <input
+              required
               type="number"
-              min="0"
+              min="1"
               step="1"
               placeholder="e.g. 450 (weight of one piece, packed)"
               style={inputStyle}
@@ -949,7 +981,9 @@ export default function ProductForm({ initial, productId }) {
                 onChange={(e) => updateVariant(vIdx, 'colorHex', e.target.value)}
               />
               <input
-                placeholder="Default price ₹"
+                required
+                min="1"
+                placeholder="Default price ₹ *"
                 type="number"
                 style={inputStyle}
                 value={v.price}
@@ -1023,6 +1057,7 @@ export default function ProductForm({ initial, productId }) {
                   >
                     <label style={labelStyle}>Common stock *</label>
                     <input
+                      required
                       type="number"
                       min="0"
                       placeholder="e.g. 50 (total pieces for this colour)"
@@ -1058,9 +1093,10 @@ export default function ProductForm({ initial, productId }) {
                     {!isCommonMode && (
                       <input
                         type="number"
-                        placeholder="Stock"
+                        min="0"
+                        placeholder="Stock *"
                         style={{ ...inputStyle, width: '90px', marginTop: 0 }}
-                        value={s.stock}
+                        value={s.stock ?? ''}
                         onChange={(e) => updateSize(vIdx, sIdx, 'stock', e.target.value)}
                         onFocus={(e) => (e.target.style.borderColor = MAROON)}
                         onBlur={(e) => (e.target.style.borderColor = LINE)}
@@ -1113,11 +1149,12 @@ export default function ProductForm({ initial, productId }) {
                 </p>
                 <div className="flex flex-wrap gap-2 mb-2 items-center">
                   <input
+                    required
                     type="number"
                     min="0"
-                    placeholder="Stock"
+                    placeholder="Stock *"
                     style={{ ...inputStyle, width: '110px', marginTop: 0 }}
-                    value={v.sizes?.[0]?.stock ?? 0}
+                    value={v.sizes?.[0]?.stock ?? ''}
                     onChange={(e) => updateSize(vIdx, 0, 'stock', e.target.value)}
                     onFocus={(e) => (e.target.style.borderColor = MAROON)}
                     onBlur={(e) => (e.target.style.borderColor = LINE)}

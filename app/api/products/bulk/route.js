@@ -10,10 +10,12 @@ import { sanitizeFreeShipping } from '@/lib/freeShipping';
 import { sanitizeOptionGroups } from '@/lib/optionGroups';
 import { sanitizeDiscount } from '@/lib/discount';
 import { NO_SIZE } from '@/lib/noSize';
+import { isValidStock, validateWeight } from '@/lib/productValidation';
 
 // POST /api/products/bulk
 // body: {
 //   category, skuPrefix, description, fabric,
+//   weight,                         // REQUIRED, grams per piece, > 0
 //   price, compareAtPrice, sizes: [{ size, stock, price? }],
 //   stockMode: 'size' | 'common',   // optional, default 'size'
 //   commonStock: number,            // the shared pool, used only when stockMode = 'common'
@@ -26,6 +28,7 @@ import { NO_SIZE } from '@/lib/noSize';
 //   freeShippingStates: [ 'Kerala' ]  // free only in these states
 //   discount: { isActive, type: 'percent' | 'flat', value, startsAt, endsAt }  // optional
 // }
+// Mandatory: price (> 0), weight (> 0) and stock (>= 0, must be entered).
 // Creates ONE product per image.
 // - Title = auto-derived from the CATEGORY name + zero-padded number.
 // - SKU = admin-typed short code + zero-padded number.
@@ -48,7 +51,7 @@ export const POST = requireAdmin(async (req) => {
       skuPrefix,
       description = '',
       fabric = '',
-      weight = 0,
+      weight,
       price,
       compareAtPrice = 0,
       sizes = [],
@@ -87,6 +90,10 @@ export const POST = requireAdmin(async (req) => {
     if (!price || Number(price) <= 0) {
       return NextResponse.json({ error: 'Price is required' }, { status: 400 });
     }
+    const weightError = validateWeight(weight);
+    if (weightError) {
+      return NextResponse.json({ error: weightError }, { status: 400 });
+    }
 
     const cat = await Category.findById(category);
     if (!cat) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
@@ -94,19 +101,31 @@ export const POST = requireAdmin(async (req) => {
 
     // Common stock only makes sense when customers actually pick a size
     const isCommonMode = categoryHasSizes && stockMode === 'common';
-    if (isCommonMode && (commonStock === '' || commonStock == null || Number(commonStock) < 0)) {
+    if (isCommonMode && !isValidStock(commonStock)) {
       return NextResponse.json({ error: 'Common stock is required' }, { status: 400 });
     }
 
+    // Stock must be entered (0 is allowed). Checked on the raw values, because
+    // Number('') || 0 would silently turn a blank into 0.
+    const rawSizes = (sizes || []).filter((s) => s && s.size);
+    if (!isCommonMode) {
+      if (categoryHasSizes) {
+        const bad = rawSizes.find((s) => !isValidStock(s.stock));
+        if (bad) {
+          return NextResponse.json({ error: `Stock is required for size "${bad.size}"` }, { status: 400 });
+        }
+      } else if (!rawSizes[0] || !isValidStock(rawSizes[0].stock)) {
+        return NextResponse.json({ error: 'Stock is required' }, { status: 400 });
+      }
+    }
+
     // Per-size price: only kept when it's a positive number, otherwise null (= use default price)
-    let sizeEntries = (sizes || [])
-      .filter((s) => s.size)
-      .map((s) => ({
-        size: s.size,
-        // In common mode the size row holds no stock of its own
-        stock: isCommonMode ? 0 : Number(s.stock) || 0,
-        price: Number(s.price) > 0 ? Number(s.price) : null,
-      }));
+    let sizeEntries = rawSizes.map((s) => ({
+      size: s.size,
+      // In common mode the size row holds no stock of its own
+      stock: isCommonMode ? 0 : Number(s.stock) || 0,
+      price: Number(s.price) > 0 ? Number(s.price) : null,
+    }));
 
     if (!categoryHasSizes) {
       // No-size category: collapse to ONE hidden "One Size" entry
@@ -224,7 +243,7 @@ export const POST = requireAdmin(async (req) => {
           description,
           category: cat._id,
           fabric,
-          weight: Math.max(0, Number(weight) || 0), // grams per piece
+          weight: Number(weight), // grams per piece (validated > 0 above)
           tags,
           variants: [variant],
           // lowest of the default price and every per-size price

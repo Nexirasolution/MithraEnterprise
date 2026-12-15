@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { X, UploadCloud, Loader2, Plus, Upload } from 'lucide-react';
 import { INDIAN_STATES } from '@/lib/indianStates';
 import OptionGroupsEditor from '@/components/OptionGroupsEditor';
-// NOTE: add `export` to AddonOptionsEditor in ProductForm.jsx so it can be reused here.
+// AddonOptionsEditor is exported from ProductForm.jsx so it can be reused here.
 import { AddonOptionsEditor } from '@/components/admin/ProductForm';
 import { uploadFile } from '@/lib/uploadFile';
 import { NO_SIZE } from '@/lib/noSize';
@@ -44,7 +44,6 @@ const sectionHeadStyle = {
   fontFamily: 'sans-serif',
   marginBottom: '12px',
 };
-const miniBtn = { fontSize: '12px', color: MAROON, fontFamily: 'sans-serif', fontWeight: '500', cursor: 'pointer' };
 
 // focus ring helper, spread onto inputs
 const focusProps = {
@@ -66,7 +65,7 @@ export default function BulkAddProductsPage() {
   const [description, setDescription] = useState('');
   const [fabric, setFabric] = useState(''); // "Material" in the UI (key kept for the API)
   const [tags, setTags] = useState([]);
-  const [weight, setWeight] = useState(''); // grams, one piece
+  const [weight, setWeight] = useState(''); // grams, one piece (required)
   const [price, setPrice] = useState('');
   const [compareAtPrice, setCompareAtPrice] = useState('');
   const [color, setColor] = useState('');
@@ -159,6 +158,10 @@ export default function BulkAddProductsPage() {
     const name = manualSizeName.trim().toUpperCase();
     if (!name) return toast.error('Enter a size name (e.g. Small, Large, Free Size)');
     if (manualSizes.some((s) => s.size === name)) return toast.error('That size is already added');
+    // In per-size mode, stock is mandatory for every size that is added
+    if (!isCommonMode && (manualSizeStock === '' || Number(manualSizeStock) < 0)) {
+      return toast.error('Enter the stock for this size');
+    }
     setManualSizes((prev) => [...prev, { size: name, stock: manualSizeStock || '0', price: manualSizePrice }]);
     setManualSizeName('');
     setManualSizeStock('');
@@ -217,9 +220,11 @@ export default function BulkAddProductsPage() {
     e.preventDefault();
     setResult(null);
 
+    // ── Mandatory: category, SKU, price, weight, stock, images ──
     if (!category) return toast.error('Select a category');
     if (!skuPrefix.trim()) return toast.error('Enter a SKU code (e.g. HB)');
     if (!price || Number(price) <= 0) return toast.error('Enter a valid price');
+    if (!weight || Number(weight) <= 0) return toast.error('Enter a valid weight in grams');
     if (files.length === 0) return toast.error('Add at least one image');
     if (shipMode === 'states' && freeStates.length === 0) {
       return toast.error('Select at least one state for free shipping, or choose another option');
@@ -446,7 +451,15 @@ export default function BulkAddProductsPage() {
 
             <div>
               <label style={labelStyle}>Default price ₹ *</label>
-              <input required type="number" style={inputStyle} value={price} onChange={(e) => setPrice(e.target.value)} {...focusProps} />
+              <input
+                required
+                type="number"
+                min="1"
+                style={inputStyle}
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                {...focusProps}
+              />
               <p style={hintStyle}>
                 {hasSizes ? "Used for every size that doesn't have its own price below." : 'Price of every product in this batch.'}
               </p>
@@ -477,10 +490,11 @@ export default function BulkAddProductsPage() {
             </div>
 
             <div>
-              <label style={labelStyle}>Weight (grams, one piece)</label>
+              <label style={labelStyle}>Weight (grams, one piece) *</label>
               <input
+                required
                 type="number"
-                min="0"
+                min="1"
                 step="1"
                 placeholder="e.g. 450 (weight of one piece, packed)"
                 style={inputStyle}
@@ -619,8 +633,9 @@ export default function BulkAddProductsPage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <div>
-                <label style={labelStyle}>Stock</label>
+                <label style={labelStyle}>Stock *</label>
                 <input
+                  required
                   type="number"
                   min="0"
                   placeholder="e.g. 10"
@@ -664,6 +679,7 @@ export default function BulkAddProductsPage() {
               <div className="mt-3 p-3" style={{ border: `1px solid ${LINE}`, borderRadius: '4px', background: WASH }}>
                 <label style={labelStyle}>Common stock (per product) *</label>
                 <input
+                  required
                   type="number"
                   min="0"
                   placeholder="e.g. 50"
@@ -686,7 +702,7 @@ export default function BulkAddProductsPage() {
                   {isCommonMode ? 'Sizes offered & price' : 'Sizes, Stock & Price'} (applies to every product)
                 </p>
                 <p style={{ ...hintStyle, marginTop: 0, marginBottom: '8px' }}>
-                  {isCommonMode ? 'Tick the sizes customers can choose. ' : ''}
+                  {isCommonMode ? 'Tick the sizes customers can choose. ' : 'Enter stock for each size you offer. '}
                   Leave a size's price blank to use the default price above.
                 </p>
                 <div className="flex flex-wrap gap-x-5 gap-y-3">
@@ -708,7 +724,7 @@ export default function BulkAddProductsPage() {
                           <input
                             type="number"
                             min="0"
-                            placeholder="Stock"
+                            placeholder="Stock *"
                             style={{ ...inputStyle, marginTop: 0, width: '90px' }}
                             value={stockBySize[size] ?? ''}
                             onChange={(e) => setStockBySize((prev) => ({ ...prev, [size]: e.target.value }))}
@@ -752,7 +768,7 @@ export default function BulkAddProductsPage() {
                   </div>
                   {!isCommonMode && (
                     <div>
-                      <label style={labelStyle}>Stock</label>
+                      <label style={labelStyle}>Stock *</label>
                       <input
                         type="number"
                         min="0"

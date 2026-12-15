@@ -14,6 +14,7 @@ import { sanitizeOptionGroups } from '@/lib/optionGroups';
 import { sanitizeDiscount, liveDiscountQuery } from '@/lib/discount';
 import { NO_SIZE } from '@/lib/noSize';
 import { inStockQuery } from '@/lib/stock';
+import { validateVariants, validateWeight } from '@/lib/productValidation';
 
 // Clean each variant's stock fields before saving.
 // - 'common' -> commonStock >= 0 and every size row's own stock is forced to 0
@@ -151,6 +152,19 @@ export const POST = requireAdmin(async (req) => {
       return NextResponse.json({ error: 'Product name and category are required' }, { status: 400 });
     }
 
+    // ── Mandatory: weight, price, stock ──
+    const weightError = validateWeight(body.weight);
+    if (weightError) return NextResponse.json({ error: weightError }, { status: 400 });
+
+    const categoryId = body.category?._id || body.category;
+    const cat = await Category.findById(categoryId).select('hasSizes').lean();
+    if (!cat) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+    const categoryHasSizes = cat.hasSizes !== false;
+
+    // Validate on the raw body, before sanitizeVariantStock zeroes common-mode size stock
+    const variantError = validateVariants(body.variants, { hasSizes: categoryHasSizes });
+    if (variantError) return NextResponse.json({ error: variantError }, { status: 400 });
+
     // Clean freeShipping / freeShippingStates coming from the admin form
     sanitizeFreeShipping(body);
 
@@ -161,9 +175,7 @@ export const POST = requireAdmin(async (req) => {
     body.optionGroups = sanitizeOptionGroups(body.optionGroups);
 
     // Clean stockMode / commonStock on every variant (per-size vs common stock)
-    if (Array.isArray(body.variants)) {
-      body.variants = sanitizeVariantStock(body.variants);
-    }
+    body.variants = sanitizeVariantStock(body.variants);
 
     const sku = await generateSku(body.category);
 
@@ -172,11 +184,9 @@ export const POST = requireAdmin(async (req) => {
     if (exists) return NextResponse.json({ error: 'A product with this slug already exists' }, { status: 409 });
 
     // Lowest of every variant price and every per-size price
-    const basePrice = body.variants?.length
-      ? computeBasePrice(body.variants)
-      : body.basePrice || 0;
+    const basePrice = computeBasePrice(body.variants);
 
-    const weight = Math.max(0, Number(body.weight) || 0); // grams, manual entry
+    const weight = Number(body.weight); // grams, manual entry (validated > 0 above)
     const product = await Product.create({ ...body, slug, sku, basePrice, weight });
 
     revalidateTag('products');
