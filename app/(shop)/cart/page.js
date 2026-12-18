@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCart, cartKey, formatSelections } from '@/components/CartContext';
+import DeliveryBadge from '@/components/DeliveryBadge';
 import { formatINR } from '@/lib/utils';
 import { Trash2, ShoppingBag, Weight } from 'lucide-react';
 
@@ -81,9 +82,15 @@ export default function CartPage() {
   return (
     <div style={{ background: PAPER }}>
       <div className="max-w-3xl mx-auto px-5 sm:px-8 py-10 sm:py-14">
-        <h1 className="text-[24px] sm:text-[28px] mb-8" style={{ fontFamily: FONT_SERIF, color: MAROON }}>
-          Your Cart
-        </h1>
+        {/* Heading + delivery badge */}
+        <div className="flex items-center justify-between gap-3 mb-8">
+          <h1 className="shrink-0 text-[24px] sm:text-[28px]" style={{ fontFamily: FONT_SERIF, color: MAROON }}>
+            Your Cart
+          </h1>
+          <div className="flex-1 min-w-0 flex justify-end">
+            <DeliveryBadge />
+          </div>
+        </div>
 
         <div
           className="px-4 sm:px-5"
