@@ -11,6 +11,13 @@ export async function POST(req) {
     await dbConnect();
     const body = await req.json();
 
+    // This public route is for paid Razorpay orders only. Without this check,
+    // anyone could send paymentMethod "cod" and create an unpaid order.
+    // Admin orders go through /api/orders/admin (password protected).
+    if (body.paymentMethod !== 'razorpay' || !body.razorpayOrderId) {
+      return NextResponse.json({ error: 'Invalid payment method' }, { status: 400 });
+    }
+
     const { order, created } = await createOrderIdempotent(body);
 
     // Clean up the pending record either way — if the webhook already

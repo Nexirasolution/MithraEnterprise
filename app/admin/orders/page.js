@@ -64,7 +64,7 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [status, setStatus] = useState('placed'); // default filter
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -301,7 +301,14 @@ export default function AdminOrdersPage() {
             <tbody>
               {pagedOrders.map((o) => (
                 <tr key={o._id} className="border-b border-brand-ink/5">
-                  <td className="p-3 font-medium">{o.orderNumber}</td>
+                  <td className="p-3 font-medium">
+                    {o.orderNumber}
+                    {o.placedByAdmin && (
+                      <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-brand-magenta text-white align-middle">
+                        Admin
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3">{o.customer?.name}<br /><span className="text-xs text-brand-ink/50">{o.customer?.phone}</span></td>
                   <td className="p-3 max-w-[220px]">
                     <div className="flex flex-wrap gap-1">

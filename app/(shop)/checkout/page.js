@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Script from 'next/script';
 import toast from 'react-hot-toast';
 import { useCart, cartKey, formatSelections } from '@/components/CartContext';
+import AdminOrderButton from '@/components/AdminOrderButton';
 import { formatINR } from '@/lib/utils';
 import { INDIAN_STATES } from '@/lib/indianStates';
 
@@ -35,6 +36,10 @@ const PHONE_RE = /^\d{10}$/;
 
 // Keeps only digits, max 10. Used while typing.
 const cleanPhone = (v) => String(v || '').replace(/\D/g, '').slice(0, 10);
+
+// Pincode: exactly 6 digits
+const PIN_RE = /^\d{6}$/;
+const cleanPin = (v) => String(v || '').replace(/\D/g, '').slice(0, 6);
 
 // Used on paste: "+91 98765 43210", "091234 56789", "98765-43210" all become 10 digits.
 function phoneFromPaste(text) {
@@ -95,6 +100,7 @@ export default function CheckoutPage() {
     line1: '', line2: '', city: '', state: '', pincode: '', landmark: ''
   });
   const [phoneTouched, setPhoneTouched] = useState(false);
+  const [pinTouched, setPinTouched] = useState(false);
 
   // Coupon: `coupon` is what the user types, `appliedCoupon` is only set
   // after the server confirms the code is valid.
@@ -293,6 +299,10 @@ export default function CheckoutPage() {
       setPhoneTouched(true);
       toast.error('Enter a valid 10-digit mobile number (no spaces or +91)'); return;
     }
+    if (!PIN_RE.test(form.pincode)) {
+      setPinTouched(true);
+      toast.error('Enter a valid 6-digit pincode'); return;
+    }
     if (!deliverable) { toast.error(`Sorry, we don't deliver to ${form.state} yet`); return; }
     if (items.length === 0) { toast.error('Your cart is empty'); return; }
     if (shipping === null) { toast.error('Shipping is still being calculated, please wait'); return; }
@@ -419,6 +429,33 @@ export default function CheckoutPage() {
     }
   }
 
+  // Used by the "Place Order (Admin)" button: checks the form and the stock,
+  // then hands the order data to AdminOrderButton, which asks for the password.
+  async function prepareAdminOrder() {
+    if (!form.name || !form.phone || !form.line1 || !form.city || !form.state || !form.pincode) {
+      toast.error('Please fill all required fields'); return null;
+    }
+    if (!PHONE_RE.test(form.phone)) {
+      setPhoneTouched(true);
+      toast.error('Enter a valid 10-digit mobile number (no spaces or +91)'); return null;
+    }
+    if (!PIN_RE.test(form.pincode)) {
+      setPinTouched(true);
+      toast.error('Enter a valid 6-digit pincode'); return null;
+    }
+    if (!deliverable) { toast.error(`Sorry, we don't deliver to ${form.state} yet`); return null; }
+    if (items.length === 0) { toast.error('Your cart is empty'); return null; }
+    if (shipping === null) { toast.error('Shipping is still being calculated, please wait'); return null; }
+    if (!(await validateStockBeforeOrder())) return null;
+
+    return {
+      items: items.map(toApiLine),
+      customer: { name: form.name, phone: form.phone, email: form.email },
+      shippingAddress: form,
+      couponCode: appliedCoupon,
+    };
+  }
+
   const placeOrderDisabled =
     submitting || shippingLoading || checkingStock || applyingCoupon || shipping === null || !deliverable;
 
@@ -426,6 +463,7 @@ export default function CheckoutPage() {
 
   // Show the phone error once the customer has left the field (or tried to order)
   const phoneInvalid = phoneTouched && form.phone.length > 0 && !PHONE_RE.test(form.phone);
+  const pinInvalid = pinTouched && form.pincode.length > 0 && !PIN_RE.test(form.pincode);
 
   return (
     <div style={{ background: PAPER }}>
@@ -512,16 +550,29 @@ export default function CheckoutPage() {
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  placeholder="Pincode *"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoComplete="postal-code"
-                  value={form.pincode}
-                  onChange={(e) => update('pincode', e.target.value)}
-                  className={inputClass}
-                  style={inputStyle}
-                />
+                <div>
+                  <input
+                    placeholder="Pincode * (6 digits)"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="postal-code"
+                    value={form.pincode}
+                    onChange={(e) => update('pincode', cleanPin(e.target.value))}
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      update('pincode', cleanPin(e.clipboardData.getData('text')));
+                    }}
+                    onBlur={() => setPinTouched(true)}
+                    aria-invalid={pinInvalid || undefined}
+                    className={inputClass}
+                    style={pinInvalid ? { ...inputStyle, borderColor: RUST } : inputStyle}
+                  />
+                  {pinInvalid && (
+                    <p role="alert" className="text-xs mt-1" style={{ color: RUST }}>
+                      Pincode must be exactly 6 digits.
+                    </p>
+                  )}
+                </div>
                 <input
                   placeholder="Landmark"
                   value={form.landmark}
@@ -659,27 +710,39 @@ export default function CheckoutPage() {
               </label>
             </div>
 
-            <button
-              onClick={placeOrder}
-              disabled={placeOrderDisabled}
-              className="w-full py-3.5 text-sm font-semibold transition-colors enabled:hover:!bg-[#C77A91] disabled:cursor-not-allowed"
-              style={{
-                background: placeOrderDisabled ? ROSE_DISABLED : ROSE,
-                color: CARD,
-                borderRadius: '4px',
-              }}
-            >
-              {submitting
-                ? (checkingStock ? 'Checking stock…' : 'Placing Order…')
-                : !deliverable
-                  ? 'Not deliverable to this state'
-                  : shippingLoading
-                    ? 'Calculating shipping…'
-                    : total !== null
-                      ? `Place Order — ${formatINR(total)}`
-                      : 'Place Order'
-              }
-            </button>
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={placeOrder}
+                disabled={placeOrderDisabled}
+                className="w-full py-3.5 text-sm font-semibold transition-colors enabled:hover:!bg-[#C77A91] disabled:cursor-not-allowed"
+                style={{
+                  background: placeOrderDisabled ? ROSE_DISABLED : ROSE,
+                  color: CARD,
+                  borderRadius: '4px',
+                }}
+              >
+                {submitting
+                  ? (checkingStock ? 'Checking stock…' : 'Placing Order…')
+                  : !deliverable
+                    ? 'Not deliverable to this state'
+                    : shippingLoading
+                      ? 'Calculating shipping…'
+                      : total !== null
+                        ? `Place Order — ${formatINR(total)}`
+                        : 'Place Order'
+                }
+              </button>
+
+              {/* Admin only: asks for the admin password, then places the order without online payment */}
+              <AdminOrderButton
+                disabled={placeOrderDisabled}
+                prepare={prepareAdminOrder}
+                onPlaced={(order) => {
+                  clearCart();
+                  router.push(`/order-success/${order._id}`);
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>

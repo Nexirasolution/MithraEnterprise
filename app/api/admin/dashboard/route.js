@@ -13,6 +13,11 @@ const EMPTY = { sales: 0, orders: 0 };
 const pick = (rows) => (rows && rows[0] ? { sales: rows[0].sales, orders: rows[0].orders } : EMPTY);
 const totals = { $group: { _id: null, sales: { $sum: '$total' }, orders: { $sum: 1 } } };
 
+// Orders placed by the admin from checkout count as sales unless cancelled/returned,
+// whatever the normal VALID_SALE rule says.
+const ADMIN_SALE = { placedByAdmin: true, status: { $nin: ['cancelled', 'returned'] } };
+const COUNTED_SALE = { $or: [VALID_SALE, ADMIN_SALE] };
+
 export const GET = requireAdmin(async () => {
   await dbConnect();
 
@@ -25,7 +30,7 @@ export const GET = requireAdmin(async () => {
   const [salesFacets, totalOrders, totalProducts, pendingOrders, lowStock, topProducts] = await Promise.all([
     // One pass over the last 30 days of real sales, split four ways.
     Order.aggregate([
-      { $match: { createdAt: { $gte: monthStart }, ...VALID_SALE } },
+      { $match: { $and: [{ createdAt: { $gte: monthStart } }, COUNTED_SALE] } },
       {
         $facet: {
           today: [{ $match: { createdAt: { $gte: today } } }, totals],
@@ -45,7 +50,7 @@ export const GET = requireAdmin(async () => {
       }
     ]),
 
-    Order.countDocuments(VALID_SALE),
+    Order.countDocuments(COUNTED_SALE),
     Product.countDocuments({ isActive: true }),
 
     // Waiting to be shipped (excluding failed payments).

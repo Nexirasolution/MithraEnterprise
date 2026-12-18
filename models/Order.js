@@ -89,7 +89,9 @@ const OrderSchema = new mongoose.Schema(
     couponCode: { type: String, default: '' },
     shippingFee: { type: Number, default: 0 },
     total: Number,
-    paymentMethod: { type: String, enum: ['razorpay', 'cod'], default: 'razorpay' },
+    // 'admin' = placed by the admin from checkout (payment handled outside the site)
+    paymentMethod: { type: String, enum: ['razorpay', 'cod', 'admin'], default: 'razorpay' },
+    placedByAdmin: { type: Boolean, default: false },
     paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded'], default: 'pending' },
     // unique + sparse: COD orders have no razorpayOrderId (many nulls allowed),
     // but two orders can never share the same real Razorpay order id —
