@@ -10,6 +10,9 @@ import OrderItemModal from '@/components/admin/OrderItemModal';
 const STATUSES = ['placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'];
 const PAGE_SIZES = [10, 25, 50, 100];
 
+// Status selected when the page first loads. Choose "All Status" (empty value) to see everything.
+const DEFAULT_STATUS = 'placed';
+
 // Local-time YYYY-MM-DD, the format <input type="date"> uses
 function toInputDate(d) {
   const y = d.getFullYear();
@@ -64,7 +67,7 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(DEFAULT_STATUS);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [loading, setLoading] = useState(true);

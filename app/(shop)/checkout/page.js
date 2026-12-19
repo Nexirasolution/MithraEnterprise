@@ -31,6 +31,9 @@ const inputStyle = { border: `1px solid ${LINE}`, borderRadius: '3px', color: IN
 
 const sectionHeadClass = 'text-[11px] font-medium uppercase tracking-[0.18em] mb-4';
 
+// Default delivery state. Must match the spelling in INDIAN_STATES exactly.
+const DEFAULT_STATE = 'Tamil Nadu';
+
 // Mobile number: exactly 10 digits, no spaces, no +91, no other characters
 const PHONE_RE = /^\d{10}$/;
 
@@ -97,7 +100,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const [form, setForm] = useState({
     name: '', phone: '', email: '',
-    line1: '', line2: '', city: '', state: '', pincode: '', landmark: ''
+    line1: '', line2: '', city: '', state: DEFAULT_STATE, pincode: '', landmark: ''
   });
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [pinTouched, setPinTouched] = useState(false);
